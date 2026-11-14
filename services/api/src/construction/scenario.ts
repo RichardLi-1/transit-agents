@@ -77,9 +77,15 @@ export type Scenario = {
 
 type Option = { letter: string; line: LngLat[] };
 
+// The study whose line the scout's data was sampled along.
+export const LINE = "ontario-line-don-mills";
+
 // What a study needs: its alignment option A, on the corridor the scout's data covers.
-export function optionA(findings: { option?: { letter: string; line: [number, number][] } }[]): Option {
-  const found = findings.find((f) => f.option?.letter === "A")?.option;
+// A study opened on the extension's line without its options gets option A as the
+// scout's data has it, the line its ground levels were sampled on.
+export function optionA(gis: Gis, study: { line?: string; findings: { option?: { letter: string; line: [number, number][] } }[] }): Option {
+  const found = study.findings.find((f) => f.option?.letter === "A")?.option;
+  if (!found && study.line === LINE) return { letter: "A", line: gis.read<CorridorGround>(GROUND_FILE).line.map(([lon, lat]) => [lon, lat] as LngLat) };
   if (!found) {
     throw new GisError(
       "no_alignment",

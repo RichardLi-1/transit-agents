@@ -301,6 +301,7 @@ describe("construction scout: the tool", () => {
     service.openStudy("agent:lead", NewStudy.parse({ id: "ontario", title: "Ontario Line: Don Mills extension" }));
     for (const finding of ONTARIO_OPTIONS) service.addFinding("agent:replay", "ontario", NewFinding.parse(finding));
     service.openStudy("agent:lead", NewStudy.parse({ id: "other", title: "Another study" }));
+    service.openStudy("agent:lead", NewStudy.parse({ id: "line-only", title: "The extension's line, without its options", line: "ontario-line-don-mills" }));
     return { service, call };
   };
 
@@ -338,5 +339,9 @@ describe("construction scout: the tool", () => {
     assert.equal(refused.status, 422);
     assert.equal(refused.body.error.code, "no_alignment");
     assert.equal((await call("POST", "/v1/studies/ontario/gis/construction-scout", { option: "B" })).status, 400);
+    // A study opened on the extension's line, as an eval's is, gets option A from the scout's own data.
+    const lineOnly = await call("GET", "/v1/studies/line-only/construction", undefined, "viewer-token");
+    assert.equal(lineOnly.status, 200);
+    assert.deepEqual(lineOnly.body.steps, view.body.steps);
   });
 });

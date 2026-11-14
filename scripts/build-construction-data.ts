@@ -330,7 +330,7 @@ async function ground(): Promise<CorridorGround> {
     if (altitude === undefined) throw new Error(`No CDEM elevation for ${key(p)}`);
     return [round5(p[0]), round5(p[1]), altitude];
   });
-  return { retrieved: retrievedOf("cdem.json"), samples };
+  return { retrieved: retrievedOf("cdem.json"), line: LINE.map((p) => [round6(p[0]), round6(p[1])] as [number, number]), samples };
 }
 
 const gz = (value: unknown) => gzipSync(Buffer.from(JSON.stringify(value)), { level: 9 });

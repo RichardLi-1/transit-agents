@@ -41,7 +41,7 @@ export const HOW_TO_CITE =
 
 function scenarioFor(service: Service, studyId: string): Scenario {
   const study = service.viewStudy(studyId);
-  return service.gisCall(() => buildScenario(service.gis, optionA(study.findings)));
+  return service.gisCall(() => buildScenario(service.gis, optionA(service.gis, study)));
 }
 
 // Saves the scenario's seven layers on the study and records its main numbers as figures.

@@ -45,5 +45,7 @@ export type CorridorOsm = {
 
 export type CorridorTrca = { retrieved: string; updated: string; areas: number[][][][] };
 
-// [lon, lat, metres above sea level], every 25 m along the line it was sampled on.
-export type CorridorGround = { retrieved: string; samples: [number, number, number][] };
+// [lon, lat, metres above sea level], every 25 m along the line it was sampled on:
+// alignment option A as the seed traces it, kept too, for a study opened on the
+// extension's line without its options.
+export type CorridorGround = { retrieved: string; line: [number, number][]; samples: [number, number, number][] };
