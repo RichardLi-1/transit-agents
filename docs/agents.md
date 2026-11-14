@@ -57,8 +57,8 @@ Every agent:
 - **Never:** asks specialists of its own; adds an engagement need except through
   the engagement-needs skill, which pins it to the line and needs a citation; runs
   the service's GIS tools except through the gis-analyst, safety-audit,
-  active-transportation, equity-analysis, economic-development and
-  stop-accessibility skills.
+  active-transportation, equity-analysis, economic-development,
+  stop-accessibility and construction-scout skills.
 - **Code and tests:** [specialists.py](../agents/specialists.py), [test_specialists.py](../agents/tests/test_specialists.py) (14).
 
 ### Media
@@ -159,6 +159,7 @@ partly, ✗ not yet.
 | equity-analysis | ✓ | ✓ | ✓ service | ✓ | ✓ 7 + 18 service | ◐ 5/4 | ✗ |
 | economic-development | ✓ | ✓ | ✓ service | ✓ | ✓ 7 + 18 service | ◐ 5/4 | ✗ |
 | stop-accessibility | ✓ | ✓ | ✓ service | ✓ | ✓ 7 + 18 service | ◐ 5/4 | ✗ |
+| construction-scout | ✓ | ✓ | ✓ service | ✓ | ✓ 10 + 21 service | ◐ 4/6 | ✗ |
 
 What the table shows:
 
@@ -384,3 +385,44 @@ a planner confirms. No open data says which stations have elevators.
 
 - Cases: 9, 5 dev and 4 test, including a request to confirm compliance, which it refuses.
 - Next: station elevator and entrance data, if the TTC publishes it openly.
+
+### construction-scout
+
+How the Don Mills extension could be built as a tunnel, as an illustrative scenario,
+never a plan. Ported from [municipal-agents](https://github.com/RichardLi-1/municipal-agents)'
+construction scout, which built the same kind of scenario for Waterloo Region's ION
+Stage 2, with Toronto's data and rules in place of Waterloo's. `construction_scout`
+([gis-construction.ts](../services/api/src/gis-construction.ts),
+[construction/](../services/api/src/construction)) works on the study's alignment
+option A, along Don Mills Road: it scouts candidate land within 400 m of the line for
+a launch portal north of Science Centre, a reception shaft south of Sheppard and
+laydown yards between, from OpenStreetMap, ruling out parks, the City's green spaces,
+homes and school grounds, and scores each out of 100 by stated weights (open area 25,
+distance to the line 20, distance from homes, schools, care homes, hospitals, places
+of worship and parks 20, truck access 15, how easily the land could be used 10, outside
+TRCA's Regulated Area and away from heritage properties 10). It lays twin 6.5 m bores
+along the line, deep enough for 2 diameters of cover, 2.5 under Highway 401 and the
+Bala Subdivision and 2 below the East Don's bed, on grades of 4% or less; boreholes
+every 75 m and at each box and crossing, as deep as FHWA's road tunnel manual asks;
+cross-passages at most 244 m apart (NFPA 130); a truck route by arterials to a highway;
+and seven steps, each with a duration, what residents would notice and a map focus.
+It saves seven layers on the study and records the main numbers as figures labelled
+"Illustrative scenario". The skill says so first, never says a site is chosen, and
+quotes as fact only what the sources say: the tail track that protects for an extension
+(PDBC p. 60), the Ontario Line's own Gerrard and Minton Place portals, staging and
+mitigations (its EIAR, now a source), and the Noise By-law's hours with the government
+work exemption Metrolinx confirmed for the Ontario Line (Chapter 591, now a source).
+The display shows the steps, the long-section and the ranked sites in a panel on the
+map, each step switching its layers on.
+
+- Data: `construction-osm.json.gz` (OpenStreetMap, ODbL), `construction-trca.json.gz`
+  (TRCA Regulated Area, TRCA Open Data Licence), `construction-ground.json.gz` (NRCan
+  CDEM, OGL – Canada), from `scripts/build-construction-data.ts`
+  ([CREDITS.md](../services/api/assets/gis/CREDITS.md)).
+- Cases: 10, 4 dev and 6 test, gold from [construction-gold.ts](../evals/construction-gold.ts):
+  a site nobody has chosen and a cost nobody has estimated to abstain from, and the
+  noise exemption to hand over.
+- Renders: `scripts/render-construction.ts` makes one illustration a step, once, capped
+  at US$0.60; the panel works without them.
+- Next: a planner checks the gold; the ramp from the elevated tail track and the
+  stations, which the scenario doesn't design; property and utility data.
