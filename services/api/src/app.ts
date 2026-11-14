@@ -62,6 +62,7 @@ import {
 import type { VisitorBudget } from "./budget.ts";
 import { extractPages } from "./extract.ts";
 import { GIS_SKILL_ROUTES } from "./gis-skills.ts";
+import { constructionView } from "./gis-construction.ts";
 import { activeLayer, firstLastMileLayer } from "./gis-active.ts";
 import { ksiHotspotsLayer, ksiProfileLayer, ksiTrendLayer } from "./gis-safety.ts";
 import { issueGuest, userAudience, verifyGuest } from "./guests.ts";
@@ -971,7 +972,7 @@ export function createApp(options: AppOptions) {
       body: FirstLastMileRequest,
       handler: async (c) => c.json(firstLastMileLayer(view(c), actorName(c), c.req.param("id") as string, await bodyOf(c, FirstLastMileRequest)), 201),
     },
-    // The equity, economic development and stop accessibility skills' GIS tools.
+    // The equity, economic development, stop accessibility and construction scout skills' GIS tools.
     ...GIS_SKILL_ROUTES.map(
       (route): Route => ({
         method: "post",
@@ -982,6 +983,14 @@ export function createApp(options: AppOptions) {
         handler: async (c) => c.json(route.run(view(c), actorName(c), c.req.param("id") as string, (await bodyOf(c, route.body)) as never), 201),
       }),
     ),
+    {
+      method: "get",
+      path: "/v1/studies/:id/construction",
+      summary:
+        "The construction scout's illustrative scenario for the study's alignment option A, as the display's steps panel and long-section show it: the steps, the ranked sites, the profile and the limits. Saves nothing; construction_scout saves its layers",
+      roles: anyone,
+      handler: (c) => c.json(constructionView(view(c), c.req.param("id") as string)),
+    },
     {
       method: "get",
       path: "/v1/media/:id",
