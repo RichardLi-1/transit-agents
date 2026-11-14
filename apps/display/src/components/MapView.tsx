@@ -175,8 +175,9 @@ export function MapView({ study, simulator, canCreate, reads, layerVersion, fres
   };
 
   // The layers' data, and which of them show, on whichever renderer is active.
-  const layerShapes = useMemo(() => layers.loaded.flatMap((loaded) => (loaded.shapes ? [loaded.shapes] : [])), [layers.loaded]);
-  const shownIds = layers.shown.map(({ layer }) => layer.id).join(",");
+  const layerShapes = useMemo(() => layers.loaded.flatMap((loaded) => loaded.shapes ?? []), [layers.loaded]);
+  // Each shown layer's shapes, one set for each of its colours.
+  const shownIds = layers.shown.flatMap(({ shapes }) => (shapes ?? []).map((s) => s.id)).join(",");
   const putLayers = (map: Renderer) => {
     map.setLayers(layerShapes);
     map.showLayers(shownIds ? shownIds.split(",") : []);

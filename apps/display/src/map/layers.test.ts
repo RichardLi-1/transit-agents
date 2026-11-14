@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { FIXTURE_GEOJSON, FIXTURE_LAYERS } from "./layers.fixture.ts";
-import { area, cameraFor, colorOf, creditOf, fileName, PALETTE, placesOf, search, shapesOf } from "./layers.ts";
+import { area, cameraFor, colorOf, coloured, creditOf, fileName, PALETTE, placesOf, search, shapesOf, type FeatureCollection } from "./layers.ts";
 import { toPoint } from "./projection.ts";
 
 describe("a layer's shapes", () => {
@@ -105,5 +105,24 @@ describe("zooming to a layer", () => {
   it("stands back from a single point, and never further than the city", () => {
     assert.equal(cameraFor([-79.4, 43.7, -79.4, 43.7]).distance, 1500);
     assert.equal(cameraFor([-80, 43, -78, 45]).distance, 60000);
+  });
+});
+
+describe("a layer's features in their own colours", () => {
+  it("draws a feature with its own colour in it, and the rest in the layer's", () => {
+    const collection: FeatureCollection = {
+      type: "FeatureCollection",
+      features: [
+        { type: "Feature", properties: { color: "#2f9e6a" }, geometry: { type: "Point", coordinates: [-79.34, 43.75] } },
+        { type: "Feature", properties: { color: "#2F9E6A" }, geometry: { type: "Point", coordinates: [-79.35, 43.75] } },
+        { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [-79.36, 43.75] } },
+      ],
+    };
+    const sets = coloured("sites", "d97706", collection);
+    assert.deepEqual(sets.map((s) => [s.id, s.color, s.points.length / 2]), [
+      ["sites~2f9e6a", "2f9e6a", 2],
+      ["sites", "d97706", 1],
+    ]);
+    assert.deepEqual(coloured("plain", "d97706", { type: "FeatureCollection", features: [] }).map((s) => s.id), ["plain"]);
   });
 });
