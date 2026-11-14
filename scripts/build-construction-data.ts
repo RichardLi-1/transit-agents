@@ -285,8 +285,8 @@ async function trca(): Promise<CorridorTrca> {
   const { features } = JSON.parse(text) as { features: Feature<Polygon | MultiPolygon>[] };
   const areas: number[][][][] = [];
   for (const f of features) {
-    const clipped = bboxClip(f, [BOX.west, BOX.south, BOX.east, BOX.north]).geometry;
-    const polygons = clipped.type === "Polygon" ? [clipped.coordinates] : clipped.coordinates;
+    const clipped = bboxClip(f, [BOX.west, BOX.south, BOX.east, BOX.north]).geometry as Polygon | MultiPolygon;
+    const polygons: number[][][][] = clipped.type === "Polygon" ? [clipped.coordinates] : clipped.coordinates;
     for (const rings of polygons) {
       const kept = rings.filter((r) => r.length >= 4).map((r) => simplifyRing(r as LngLat[], 1.5).map(roundPt));
       if (kept.length && polygonAreaM2(kept) > 50) areas.push(kept);
