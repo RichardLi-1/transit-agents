@@ -146,6 +146,7 @@ const LINES: Record<string, string> = {
   open: "M14 4.500h5.500V10M19.500 4.500L11 13M17 14v5.500H4.500V7H10",
   plus: "M12 5v14M5 12h14",
   restore: "M4.500 12a7.500 7.500 0 1 0 2.200-5.300M4.500 4.500v4h4",
+  tunnel: "M3.500 19.500h17M5.500 19.500V13a6.500 6.500 0 0 1 13 0v6.500M9 19.500v-5a3 3 0 0 1 6 0v5",
 };
 
 export function LineIcon({ name, size = 20 }: { name: keyof typeof LINES | string; size?: number }) {
