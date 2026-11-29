@@ -1,11 +1,11 @@
 // The landing page, laid out after harvey.ai's: a large headline, the app itself on a
 // dark band, then calm sections below. It's served at /, and the app at /app/. The
-// pitch is the platform: any agency or planner starts any study, brings their own
-// plans and data, and agents do the analysis while planners decide. The Toronto
-// studies are samples, and appear only as a link to try one and as proof that it
-// works. Every line says something true about the project; where a section of that
-// layout would need content the project doesn't have, or is demo detail, it's left out
-// below with a note. It loads nothing of the map or the main display.
+// pitch is the platform: an agency starts any study, brings its own data, and AI
+// agents do the planning work while planners decide. The Toronto studies are samples,
+// and appear only as a link to try one and as proof that it works. Every line says
+// something the app does; where a section of that layout would need content the
+// project doesn't have, or is demo detail, it's left out below with a note. It loads
+// nothing of the map or the main display.
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import "./landing.css";
@@ -84,6 +84,30 @@ function useReveal() {
   }, []);
 }
 
+// Once the page scrolls, the bar floats: it leaves the edges as a rounded pill.
+function useFloating() {
+  const [floating, setFloating] = useState(false);
+
+  useEffect(() => {
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      setFloating(window.scrollY > 8);
+    };
+    const onScroll = () => {
+      if (!frame) frame = requestAnimationFrame(check);
+    };
+    check();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  return floating;
+}
+
 type KeyedProps = { href: string; letter: string; keys: boolean; class?: string; children: string };
 
 // A link that answers to its letter, which it shows while the letters are on.
@@ -130,21 +154,56 @@ const StageLines = () => (
   </svg>
 );
 
+// The planning work the agents do, each from a skill or tool the app has.
+const WORK = [
+  {
+    title: "Map analysis",
+    text: "Who lives within reach of a route, which neighbourhoods a corridor serves, where people are hurt on the roads: answered on the map from census and city open data.",
+    icon: "M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20Z M9 4v13.5 M15 6.5V20",
+  },
+  {
+    title: "Proposals tested against your rules",
+    text: "A route change is checked against your agency's service standards: riders per dollar, boardings per service hour, time saved, and whether it counts as a major change.",
+    icon: "M5 4h14v16H5Z M8.5 9l1.5 1.5L13 7.5 M8.5 15l1.5 1.5 3-3 M15 9.5h1.5 M15 15.5h1.5",
+  },
+  {
+    title: "Route options",
+    text: "Ask where else a line could run, and agents draw the options on the map along real streets, each with its length, stations and cost.",
+    icon: "M7 21V3 M7 15a6 6 0 0 1 6-6h5 M15 6l3 3-3 3",
+  },
+  {
+    title: "Trials, watched live",
+    text: "Once a change is running, agents follow it on the live vehicle feed: how many buses left on time, week by week, kept apart from the forecast.",
+    icon: "M3 12h4l2.5-6 4 12 2.5-6H21",
+  },
+  {
+    title: "Engagement materials",
+    text: "Renders and short videos so people near a change can see it before they're consulted, and public feedback summed up channel by channel.",
+    icon: "M4 6h16v10H4Z M9 20h6 M12 16v4 M10 9l4 2-4 2Z",
+  },
+  {
+    title: "Briefs and business cases",
+    text: "Project assessment briefs as a PDF or slides, business cases in the four-case structure, and benefit-cost analysis.",
+    icon: "M7 3h7l4 4v14H7Z M14 3v4h4 M10 12h5 M10 15.5h5",
+  },
+];
+
 // The glue: what an agency already has goes in, the study work happens in between,
 // and finished work comes out, then goes back in. The story of /system/.
 const INPUTS = [
-  { name: "PDFs and plans", note: "drag them in" },
+  { name: "Plans and PDFs", note: "drag them in" },
   { name: "Timetables", note: "GTFS" },
-  { name: "Live buses", note: "the live feed" },
-  { name: "Agency exports", note: "models, SharePoint" },
-  { name: "A question", note: "in chat or Slack" },
+  { name: "Live vehicle feeds", note: "where every bus is" },
+  { name: "Ridership", note: "counts by station" },
+  { name: "Census and city open data", note: "for the map" },
+  { name: "A question", note: "in Slack, Teams or Google Chat" },
   { name: "Old software", note: "with no API" },
 ];
 
 const STEPS = [
-  { name: "Reads and remembers", note: "every source, in one shared record" },
+  { name: "Keeps the study", note: "its data, findings and decisions, in one shared record" },
   { name: "Splits the work", note: "a lead agent hands each part to a specialist" },
-  { name: "Checks its numbers", note: "each one has to be on the page it came from" },
+  { name: "Runs the analysis", note: "maps, tests and costs, worked out by code" },
   { name: "Hands decisions up", note: "to a planner, or an executive" },
 ];
 
@@ -153,19 +212,19 @@ const OUTPUTS = [
   { name: "Route options", note: "on the map" },
   { name: "Renders and video", note: "for public meetings" },
   { name: "A TPAP brief", note: "drafted as a PDF" },
-  { name: "In Slack", note: "answers and pings" },
+  { name: "In Slack, Teams or Google Chat", note: "answers and pings" },
   { name: "Decisions", note: "made by people, on the record", people: true },
 ];
 
-// Curves from six evenly spaced cards to one point, or back out. Drawn in a box that
+// Curves from evenly spaced cards to one point, or back out. Drawn in a box that
 // stretches to the cards' height, with strokes that don't stretch with it.
-const ROWS = [50, 150, 250, 350, 450, 550];
-const Pipe = ({ out }: { out?: boolean }) => (
+const Pipe = ({ rows, out }: { rows: number; out?: boolean }) => (
   <div class={out ? "pipe out" : "pipe"} aria-hidden="true">
     <svg viewBox="0 0 100 600" preserveAspectRatio="none">
-      {ROWS.map((y, i) => {
-        const end = 300 + (i - 2.5) * 6;
-        return <path key={y} d={out ? `M0 ${end} C50 ${end} 50 ${y} 100 ${y}` : `M0 ${y} C50 ${y} 50 ${end} 100 ${end}`} />;
+      {Array.from({ length: rows }, (_, i) => {
+        const y = ((2 * i + 1) * 300) / rows;
+        const end = 300 + (i - (rows - 1) / 2) * 6;
+        return <path key={i} d={out ? `M0 ${end} C50 ${end} 50 ${y} 100 ${y}` : `M0 ${y} C50 ${y} 50 ${end} 100 ${end}`} />;
       })}
     </svg>
   </div>
@@ -224,11 +283,12 @@ const ON_TIME = [
 
 function Landing() {
   const { on: keys, toggle } = useShortcuts();
+  const floating = useFloating();
   useReveal();
 
   return (
     <>
-      <header class="top">
+      <header class={floating ? "top floating" : "top"}>
         <div class="wrap bar">
           <a class="wordmark" href="/">
             <Mark />
@@ -266,9 +326,9 @@ function Landing() {
 
       <main>
         <section class="hero wrap" aria-labelledby="hero-title">
-          <h1 id="hero-title">AI agents that do a transit planner's analysis work</h1>
+          <h1 id="hero-title">The AI platform for transit planning</h1>
           <div class="lede">
-            <p>Start any study: a route change, a new line, a service plan. Agents map your city's data, test proposals against your agency's rules and track changes in service. Planners make every decision.</p>
+            <p>Start any study on your agency's data. AI agents do the planning work, from map analysis and tests against your rules to route options, trial monitoring and briefs. Planners make every decision.</p>
             <div class="actions">
               <Keyed href={APP} letter="S" keys={keys} class="button primary">
                 Start a study
@@ -294,10 +354,28 @@ function Landing() {
 
         {/* A row of customer logos goes here on harvey.ai. Left out: no agency uses Transit Agents, so there are none to show. */}
 
+        <section class="section wrap" aria-labelledby="work-title">
+          <p class="label">The work</p>
+          <h2 id="work-title">The planning work, done by agents</h2>
+          <p class="intro">Each study gets a lead agent and specialists with the skills it needs: a route change, a new line or a service plan. They do the work. Planners decide.</p>
+          <ul class="work">
+            {WORK.map((item) => (
+              <li key={item.title}>
+                <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+                  <path d={item.icon} />
+                </svg>
+                <h3>{item.title}</h3>
+                <p>{item.text}</p>
+              </li>
+            ))}
+          </ul>
+          <More href="/docs/skills/">See every skill</More>
+        </section>
+
         <section class="section wrap" aria-labelledby="glue-title">
           <p class="label">How it fits</p>
           <h2 id="glue-title">The glue between your services</h2>
-          <p class="intro">Transit Agents sits between the tools your agency already has, and does the study work between them.</p>
+          <p class="intro">Bring your agency's data and the tools you already use. Transit Agents sits between them and does the study work in between.</p>
 
           <div class="flow" data-reveal>
             <div class="side">
@@ -310,7 +388,7 @@ function Landing() {
                 ))}
               </ul>
             </div>
-            <Pipe />
+            <Pipe rows={INPUTS.length} />
             <div class="core">
               <h3>Transit Agents</h3>
               <p>One system for the whole study.</p>
@@ -327,7 +405,7 @@ function Landing() {
                 ))}
               </ol>
             </div>
-            <Pipe out />
+            <Pipe rows={OUTPUTS.length} out />
             <div class="side">
               <h3>What comes out</h3>
               <ul class="chips">
@@ -405,14 +483,14 @@ function Landing() {
             <article class="card wide">
               <p class="meta">Technical post</p>
               <h3>Making transit planning AI-ready</h3>
-              <p>The data, tools and tests behind Transit Agents: 10 public plans and standards from the TTC, Metrolinx, the City, the Province and the U.S. FHWA, 852 pages in all, and 14 open datasets.</p>
+              <p>The data, tools and tests behind Transit Agents: 10 public plans and standards, 14 open datasets and the live vehicle feed, with benchmark results.</p>
               <More href="/docs/sources/blog/">Read the post</More>
             </article>
 
             <article class="card all">
               <p class="meta">Writing</p>
               <h3>All posts</h3>
-              <p>The case study, the technical post and the eval set, with the reference pages.</p>
+              <p>The case study, the technical post and the eval set, with the docs on how it all works.</p>
               <More href="/docs/posts/">See all posts</More>
             </article>
           </div>
@@ -441,7 +519,7 @@ function Landing() {
 
         <section class="close stage" aria-labelledby="close-title">
           <div class="wrap close-inner">
-            <h2 id="close-title">Bring your plans. Start a study.</h2>
+            <h2 id="close-title">Bring your data. Start a study.</h2>
             <a class="button light" href={APP}>
               Start a study
             </a>

@@ -24,6 +24,16 @@
   --stage-line: rgb(250 250 249 / 0.1);
   --stage-glow: rgb(222 205 170 / 0.16);
   --stage-edge: transparent;
+  --glass: rgb(255 255 255 / 0.9);
+  --glass-rim: rgb(255 255 255 / 0.7);
+  --glass-sheen:
+    inset 1px 1px 0 -0.25px rgb(255 255 255 / 0.95),
+    inset -1px -1px 0 -0.5px rgb(255 255 255 / 0.5);
+  --glass-lift:
+    0 0 0 0.5px rgb(15 14 13 / 0.18),
+    0 1px 2px rgb(15 14 13 / 0.08),
+    0 10px 28px -8px rgb(15 14 13 / 0.22);
+  --float-inset: clamp(8px, 2vw, 24px);
   --sans: "Google Sans", system-ui, sans-serif;
   --gutter: clamp(16px, 4vw, 48px);
   --gap: clamp(5rem, 10vw, 9rem);
@@ -42,6 +52,15 @@
   --stage: #1d1b18;
   --stage-glow: rgb(222 205 170 / 0.1);
   --stage-edge: #33312c;
+  --glass: rgb(40 37 34 / 0.9);
+  --glass-rim: rgb(255 255 255 / 0.14);
+  --glass-sheen:
+    inset 1px 1px 0 -0.25px rgb(255 255 255 / 0.32),
+    inset -1px -1px 0 -0.5px rgb(255 255 255 / 0.1);
+  --glass-lift:
+    0 0 0 0.5px rgb(0 0 0 / 0.85),
+    0 1px 2px rgb(0 0 0 / 0.35),
+    0 10px 28px -8px rgb(0 0 0 / 0.55);
   color-scheme: dark;
 }
 
@@ -99,13 +118,17 @@ button:focus-visible {
   padding-inline: var(--gutter);
 }
 
-/* The bar */
+/* The bar. At the top of the page it lies flat across it; once the page scrolls, it
+   floats: it leaves the edges as a rounded pill of frosted glass with a soft shadow,
+   as the docs' nav does. Its height and top margin trade off, so the page under it
+   never moves. */
 
 .top {
   position: sticky;
   top: 0;
   z-index: 10;
   background: color-mix(in srgb, var(--ground) 88%, transparent);
+  -webkit-backdrop-filter: blur(12px);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--rule);
 }
@@ -115,6 +138,36 @@ button:focus-visible {
   align-items: center;
   gap: 32px;
   height: 64px;
+  margin-top: 0;
+  border: 1px solid transparent;
+  border-radius: 0;
+}
+
+.top.floating {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom-color: transparent;
+  pointer-events: none;
+}
+
+.top.floating .bar {
+  max-width: min(1120px, calc(100% - 2 * var(--float-inset)));
+  height: 52px;
+  margin-top: 12px;
+  padding-inline: 20px 6px;
+  border-color: var(--glass-rim);
+  border-radius: 26px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--glass-sheen), var(--glass-lift);
+  pointer-events: auto;
+}
+
+.top.floating .bar > .button {
+  min-height: 40px;
+  border-radius: 20px;
 }
 
 .wordmark {
@@ -355,6 +408,38 @@ h3 {
 
 .more:hover span {
   transform: translateX(3px);
+}
+
+/* The planning work: six items, each under a rule, with a small line picture. */
+.work {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 48px 40px;
+  margin: clamp(3rem, 5vw, 4.5rem) 0 24px;
+}
+
+.work li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.work svg {
+  margin-bottom: 6px;
+}
+
+.work path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.work p {
+  color: var(--muted);
 }
 
 /* The glue: what goes in, the work in between, what comes out, and the loop back.
@@ -834,6 +919,10 @@ h3 {
 /* Narrower screens */
 
 @media (max-width: 960px) {
+  .work {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .proof {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -936,9 +1025,14 @@ h3 {
     gap: 12px;
   }
 
+  .work,
   .proof,
   .card.trial {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .top.floating .bar {
+    padding-inline: 16px 6px;
   }
 
   .card.trial,
@@ -975,6 +1069,10 @@ h3 {
     padding: 0 12px;
     font-size: 0.875rem;
   }
+
+  .top.floating .bar {
+    padding-inline: 12px 4px;
+  }
 }
 
 /* Motion, kept gentle: the screenshot rises into place once; the diagram's lines draw
@@ -983,6 +1081,33 @@ h3 {
 @media (prefers-reduced-motion: no-preference) {
   .shot img {
     animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.1s both;
+  }
+
+  .top {
+    transition:
+      background-color 0.3s ease,
+      border-color 0.3s ease,
+      backdrop-filter 0.3s ease;
+  }
+
+  .bar {
+    transition:
+      max-width 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+      height 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+      margin-top 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+      padding 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+      border-radius 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+      border-color 0.3s ease,
+      background-color 0.3s ease,
+      box-shadow 0.45s ease;
+  }
+
+  .bar > .button {
+    transition:
+      background-color 0.15s,
+      border-color 0.15s,
+      border-radius 0.45s cubic-bezier(0.2, 0.7, 0.2, 1),
+      min-height 0.45s cubic-bezier(0.2, 0.7, 0.2, 1);
   }
 
   .pipe svg,
@@ -1014,13 +1139,15 @@ h3 {
     transform: scaleX(0);
   }
 
-  /* Moving to the docs: the bar and the page's title morph into theirs, which carry
-     the same names, where the browser can. */
+  /* Moving to the docs: the bar, flat or floating, and the page's title morph into
+     theirs, which carry the same names, where the browser can. The name sits on the
+     bar itself, the part that floats, as on the docs' pill: on the header it would
+     make the header a backdrop root, and leave the pill's glass nothing to frost. */
   @view-transition {
     navigation: auto;
   }
 
-  .top {
+  .top .bar {
     view-transition-name: site-nav;
   }
 
