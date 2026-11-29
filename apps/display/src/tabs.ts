@@ -1,14 +1,14 @@
 // The workspace's tabs, and which one a notice's Review opens.
 import type { Target } from "./notify.ts";
 
-export type Tab = "study" | "map" | "files" | "sim" | "chat";
+export type Tab = "study" | "map" | "files" | "demo" | "chat";
 
 // The chat is a tab only on a phone: wider, it's always beside the workspace.
 export const TABS: { id: Tab; label: string; icon: string; phoneOnly?: boolean }[] = [
   { id: "study", label: "Study", icon: "study" },
   { id: "map", label: "Map", icon: "map" },
   { id: "files", label: "Files", icon: "files" },
-  { id: "sim", label: "Simulator", icon: "simulator" },
+  { id: "demo", label: "Demo", icon: "demo" },
   { id: "chat", label: "Chat", icon: "chat", phoneOnly: true },
 ];
 

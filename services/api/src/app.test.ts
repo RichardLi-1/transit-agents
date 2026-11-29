@@ -1265,9 +1265,18 @@ describe("visitors", () => {
       assumption: await call("PUT", "/v1/assumptions/min-riders", a, { value: 2000, reason: "A visitor's stricter bar" }),
       create: await call("POST", "/v1/studies/lawrence/needs/poster/create", a),
       preview: await call("POST", "/v1/studies/lawrence/preview", a, { assumptions: { "min-riders": 3000 } }),
+      study: await call("POST", "/v1/studies", a, { id: "mine", title: "Mine", brief: "A visitor's own" }),
     };
     for (const [write, response] of Object.entries(writes)) assert.ok(response.ok, `${write}: ${response.status}`);
     assert.deepEqual(service.state, shared);
+    // Their own study, which only they see, opened by them.
+    const ids = async (token?: string) => ((await (await call("GET", "/v1/studies", token)).json()) as { id: string; openedBy: string }[]).map((s) => `${s.id} ${s.openedBy}`);
+    assert.deepEqual(await ids(a), ["lawrence agent:lead", `mine ${audience(a)}`]);
+    for (const other of [b, "planner-token", undefined]) {
+      assert.deepEqual(await ids(other), ["lawrence agent:lead"]);
+      assert.equal((await call("GET", "/v1/studies/mine", other)).status, 404);
+    }
+    assert.equal((await call("POST", "/v1/studies", a, { id: "lawrence", title: "Taken" })).status, 409);
 
     const study = async (token?: string) => (await call("GET", "/v1/studies/lawrence", token)).json();
     const mine = await study(a);
@@ -1282,7 +1291,7 @@ describe("visitors", () => {
     }
     const log = async (token?: string) => (await call("GET", "/v1/log?limit=1000", token)).json() as Promise<{ audience?: string | null; actor: string }[]>;
     // Accepting a figure already accepted writes nothing.
-    assert.equal((await log(a)).filter((entry) => entry.audience === audience(a)).length, 4);
+    assert.equal((await log(a)).filter((entry) => entry.audience === audience(a)).length, 5);
     for (const other of [b, "planner-token", "agent-token", undefined]) {
       const entries = await log(other);
       assert.equal(entries.filter((entry) => entry.audience).length, 0);
@@ -1312,7 +1321,6 @@ describe("visitors", () => {
       reading: await call("POST", "/v1/studies/lawrence/activity", a, { kind: "reading", contextId: "plan" }),
       "run.started": await call("POST", "/v1/studies/lawrence/activity", a, { kind: "run.started" }),
       context: await call("POST", "/v1/context", a, { title: "Mine", text: "words" }),
-      study: await call("POST", "/v1/studies", a, { id: "mine", title: "Mine" }),
       figure: await call("POST", "/v1/studies/lawrence/figures", a, { ...FIGURE, id: "mine" }),
       check: await call("POST", "/v1/studies/lawrence/checks", a, { id: "mine", label: "Mine", figure: "riders", op: ">=", threshold: { assumption: "min-riders" } }),
       finding: await call("POST", "/v1/studies/lawrence/findings", a, { ...FINDING, id: "mine" }),
@@ -1373,7 +1381,7 @@ describe("visitors", () => {
     }
   });
 
-  it("writes what an agent does for a visitor into that visitor's sandbox, and keeps sources and studies shared", async () => {
+  it("writes what an agent does for a visitor into that visitor's sandbox, a study it opens too, and keeps sources shared", async () => {
     const { call, service, a, b, audience, forVisitor, upload } = await visitors();
     assert.equal((await call("POST", "/v1/studies/lawrence/figures", "agent-token", { ...FIGURE, id: "theirs", label: "Their riders" }, forVisitor(a))).status, 201);
     assert.equal((await call("POST", "/v1/studies/lawrence/needs/poster/create", a)).status, 202);
@@ -1399,14 +1407,13 @@ describe("visitors", () => {
     assert.deepEqual(await figures(b), ["riders"]);
     assert.deepEqual(await figures("planner-token"), ["riders"]);
     assert.equal(service.log.since(0, 1000, audience(a)).at(-1)?.audience, audience(a));
-    for (const [method, path, body] of [
-      ["POST", "/v1/studies", { id: "theirs", title: "Theirs" }],
-      ["POST", "/v1/context", { title: "Theirs", text: "words" }],
-    ] as const) {
-      const response = await call(method, path, "agent-token", body, forVisitor(a));
-      assert.equal(response.status, 403, path);
-      assert.equal((await response.json()).error.code, "shared_only", path);
-    }
+    assert.equal((await call("POST", "/v1/studies", "agent-token", { id: "theirs", title: "Theirs" }, forVisitor(a))).status, 201);
+    const opened = async (token: string) => ((await (await call("GET", "/v1/studies", token)).json()) as { id: string }[]).some((s) => s.id === "theirs");
+    assert.deepEqual([await opened(a), await opened(b), await opened("planner-token")], [true, false, false]);
+    assert.equal(service.state.studies.has("theirs"), false);
+    const response = await call("POST", "/v1/context", "agent-token", { title: "Theirs", text: "words" }, forVisitor(a));
+    assert.equal(response.status, 403);
+    assert.equal((await response.json()).error.code, "shared_only");
   });
 
   it("makes someone signed in who isn't a planner a visitor, with a sandbox of their own", async () => {

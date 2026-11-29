@@ -452,10 +452,17 @@ a {
   padding: 14px 0 10px;
 }
 
-.rail .brand {
+.rail .brand-link {
   flex: none;
-  margin-bottom: 14px;
+  display: grid;
+  margin: -4px 0 10px;
+  padding: 4px;
+  border-radius: 12px;
   color: var(--ink);
+}
+
+.rail .brand-link:hover {
+  background: var(--hover);
 }
 
 .rail-foot {
@@ -503,7 +510,8 @@ a {
   position: relative;
 }
 
-/* A menu off the rail: the studies, or the notifications. */
+/* A menu off the rail: settings, or the notifications. The studies' menu hangs
+   from the study's name instead. */
 .popover,
 .notice-list {
   position: absolute;
@@ -518,10 +526,6 @@ a {
   display: none;
 }
 
-.studies-list {
-  top: -4px;
-  width: 340px;
-}
 
 /* Settings opens upward from the rail's foot, where its button is. */
 .settings {
@@ -562,7 +566,8 @@ a {
   margin-top: 14px;
 }
 
-.settings-field span {
+.settings-field span,
+.field span {
   color: var(--muted);
   font-size: var(--t-small);
   font-weight: 500;
@@ -570,7 +575,8 @@ a {
   text-transform: uppercase;
 }
 
-.settings-field select {
+.settings-field select,
+.field input {
   height: 36px;
   padding: 0 10px 0 14px;
   border: 0;
@@ -582,7 +588,8 @@ a {
   font-size: var(--t-ui);
 }
 
-.settings-field select:focus-visible {
+.settings-field select:focus-visible,
+.field input:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -624,32 +631,69 @@ a {
   outline-offset: 2px;
 }
 
-.studies-list ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The studies' menu, under the study's name: the viewer's own, New study, then
+   the samples under a small label. The study shown is ticked. */
+.workspace-head .study-menu {
+  top: calc(100% - 6px);
+  left: 18px;
   display: grid;
   gap: 2px;
+  width: min(380px, calc(100% - 36px));
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
 }
 
-.studies-list a {
+.study-menu [role^="menuitem"] {
   display: grid;
-  grid-template-columns: 10px 1fr;
+  grid-template-columns: 10px 1fr 16px;
   align-items: start;
   gap: 12px;
+  width: 100%;
   padding: 9px 12px;
+  border: 0;
   border-radius: 14px;
+  background: none;
   color: var(--ink);
-  text-decoration: none;
+  text-align: left;
 }
 
-.studies-list a:hover,
-.studies-list a[aria-current="page"] {
+.study-menu [role^="menuitem"]:hover,
+.study-menu [role^="menuitem"]:focus {
   background: var(--hover);
 }
 
+.study-menu [role^="menuitem"]:focus-visible {
+  outline-offset: -3px;
+}
+
+/* New study: its plus where a study has its swatch. */
+.study-menu .new {
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+  font-weight: 500;
+}
+
+.study-menu .samples {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--divider);
+}
+
+.study-menu .samples .label {
+  padding: 4px 12px 2px;
+  color: var(--muted);
+  font-size: var(--t-small);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* The study's line colour: its key, as on the map. */
-.studies-list .swatch {
+.study-menu .swatch {
   width: 10px;
   height: 10px;
   margin-top: 6px;
@@ -657,17 +701,23 @@ a {
   forced-color-adjust: none;
 }
 
-.studies-list .words {
+.study-menu .words {
   display: grid;
 }
 
-.studies-list .name {
+.study-menu .name {
   font-weight: 500;
 }
 
-.studies-list .state {
+.study-menu .state {
   color: var(--muted);
   font-size: var(--t-small);
+}
+
+.study-menu .tick {
+  display: grid;
+  place-items: center;
+  height: 22px;
 }
 
 /* Workspace -------------------------------------------------------------- */
@@ -706,15 +756,49 @@ a {
 
 .workspace-head h1 {
   flex: 1 1 0;
+  display: flex;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
   font-size: var(--t-title);
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.2;
+}
+
+/* The study's name, which opens the studies' menu: the title as it reads, with a
+   chevron after it, cut short with an ellipsis when it runs long. */
+.study-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  margin-left: -8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+}
+
+.study-switch .name,
+.workspace-head h1 > .name {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.study-switch svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.study-switch:hover,
+.study-switch[aria-expanded="true"] {
+  background: var(--hover);
 }
 
 /* The tabs, as a floating glass pill, at the head's right edge on every tab: the
@@ -829,7 +913,121 @@ a {
   line-height: 44px; /* with its 1px rim, the tabs' 46px */
 }
 
+/* In the pill, the name fills it: the pill is what shows it's pressed. */
+.app[data-tab="map"] .study-switch {
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-radius: 999px;
+}
+
+.app[data-tab="map"] .workspace-head .study-menu {
+  left: 0;
+}
+
 /* Study ------------------------------------------------------------------ */
+
+/* With no study of one's own: New study, then the samples, as tiles. The demos
+   are tiles too. */
+.start,
+.demos {
+  display: grid;
+  justify-items: start;
+  gap: 40px;
+  max-width: 900px;
+  padding: 6px 32px 64px;
+}
+
+.start .part {
+  justify-self: stretch;
+}
+
+.start-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 22px 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: var(--t-lead);
+  font-weight: 500;
+}
+
+.start-new:hover {
+  background: var(--primary-hover);
+}
+
+.tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.demos .tiles {
+  justify-self: stretch;
+}
+
+.tiles a,
+.tiles button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  gap: 6px 12px;
+  width: 100%;
+  height: 100%;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: var(--radius-card);
+  background: var(--inset);
+  color: var(--ink);
+  text-align: left;
+  text-decoration: none;
+}
+
+.tiles .mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin: -3px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--well);
+  box-shadow: var(--well-edge);
+}
+
+.tiles a:hover,
+.tiles button:hover {
+  background: linear-gradient(var(--hover), var(--hover)), var(--inset);
+}
+
+.tiles .swatch {
+  width: 10px;
+  height: 10px;
+  margin-top: 6px;
+  border-radius: 50%;
+  forced-color-adjust: none;
+}
+
+.tiles .name {
+  font-weight: 500;
+}
+
+.tiles .brief {
+  grid-column: 2;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--muted);
+  font-size: var(--t-small);
+  line-height: 1.4;
+}
 
 /* One column, with room around it: the figures it leads with and the decision,
    then the first of what isn't known yet, then what's folded away. */
@@ -1083,6 +1281,7 @@ a {
 }
 
 /* The one filled button: ink, with white words. */
+.card-dialog .primary,
 .files-bar .add,
 .decide button,
 .need .create,
@@ -1095,6 +1294,7 @@ a {
   font-weight: 500;
 }
 
+.card-dialog .primary:not([aria-disabled="true"]):hover,
 .files-bar .add:hover,
 .decide button:not([aria-disabled="true"]):hover,
 .need .create:hover,
@@ -1195,38 +1395,38 @@ a {
   text-decoration: none;
 }
 
-/* Simulator -------------------------------------------------------------- */
+/* Demo ------------------------------------------------------------------- */
 
-.sim-panel:not([hidden]) {
-  display: grid;
+/* A demo's window over the app: the old software, as big as the screen allows,
+   under a bar with its name, New window and the close button. */
+.demo-window {
+  width: min(1280px, 96vw);
+  max-width: none;
+  height: min(880px, 92vh);
+}
+
+.demo-window .sheet {
+  height: 100%;
   grid-template-rows: auto minmax(0, 1fr);
+  padding: 12px 14px 14px 20px;
   overflow: hidden;
 }
 
-.sim-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 2px 16px 10px 32px;
+.demo-window header .icon-link {
+  margin-left: auto;
+}
+
+.demo-window h2 .place {
   color: var(--muted);
   font-size: var(--t-ui);
+  font-weight: 400;
 }
 
-.sim-head p {
-  margin: 0;
-}
-
-.sim-head strong {
-  color: var(--ink);
-  font-weight: 500;
-}
-
-.sim-panel iframe {
+.demo-window iframe {
   width: 100%;
   height: 100%;
   border: 0;
-  border-radius: 0 0 var(--radius-pane) var(--radius-pane);
+  border-radius: 12px;
   background: #fff;
 }
 
@@ -2527,6 +2727,94 @@ input[type="range"] {
   font-weight: 500;
 }
 
+/* Expand chat, at the chat's top right corner: the chat on its own, filling the
+   workspace under its title and tabs, as the Chat tab does on a phone. The same
+   button, Collapse chat, puts it back. */
+.chat-size {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 12px 12px 0 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+}
+
+.chat-size:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+@media (min-width: 861px) {
+  .chat-head {
+    padding-right: 52px;
+  }
+
+  .app[data-tab="chat"] .workspace {
+    grid-column: 2 / 4;
+  }
+
+  /* The chat becomes the workspace's page: no pane of its own, and its column of
+     messages no wider than reads well. */
+  .app[data-tab="chat"] .chat {
+    grid-column: 2 / 4;
+    grid-row: 1;
+    margin-top: var(--head);
+    padding-inline: max(0px, calc((100% - 860px) / 2));
+    border-color: transparent;
+    border-radius: 0 0 var(--radius-pane) var(--radius-pane);
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .app[data-tab="chat"] .chat-size {
+    grid-column: 2 / 4;
+    margin-top: calc(var(--head) + 12px);
+  }
+}
+
+/* As one view becomes the other, the chat's pane moves and resizes between them,
+   its words held at their size and cut at its edge rather than stretched, while
+   the rest of the app fades across. */
+:root.chat-moving .chat {
+  view-transition-name: chat;
+}
+
+:root.chat-moving .chat-size {
+  view-transition-name: chat-size;
+}
+
+::view-transition-group(chat) {
+  overflow: clip;
+  border-radius: var(--radius-pane);
+}
+
+::view-transition-old(chat),
+::view-transition-new(chat) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: right top;
+}
+
+::view-transition-group(chat),
+::view-transition-group(chat-size),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 /* The run at work, or done: a mark and its time. */
 .run-line {
   display: flex;
@@ -3600,8 +3888,9 @@ input[type="range"] {
 /* The opening card ------------------------------------------------------ */
 
 /* What the demo is, the first time the app opens: a card of glass over the app,
-   blurred behind it. */
-.intro {
+   blurred behind it. A dialog with a form, such as New study, is the same card. */
+.intro,
+.card-dialog {
   width: min(460px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
@@ -3614,14 +3903,16 @@ input[type="range"] {
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .intro {
+  .intro,
+  .card-dialog {
     background: var(--glass);
     -webkit-backdrop-filter: var(--frost-menu);
     backdrop-filter: var(--frost-menu);
   }
 }
 
-.intro::backdrop {
+.intro::backdrop,
+.card-dialog::backdrop {
   background: var(--scrim);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
@@ -3708,7 +3999,8 @@ input[type="range"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .intro[open] {
+  .intro[open],
+  .card-dialog[open] {
     animation: intro-in 0.28s ease-out;
   }
 
@@ -3718,6 +4010,66 @@ input[type="range"] {
       transform: translateY(8px) scale(0.98);
     }
   }
+}
+
+/* A dialog's form: its title, labelled fields, and Cancel beside the one filled button. */
+.card-dialog form {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.card-dialog h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.field input {
+  height: 40px;
+  padding: 0 14px;
+  font-size: var(--t-text);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--fail-ink);
+  font-size: var(--t-small);
+}
+
+.card-dialog .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.card-dialog .actions button {
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.card-dialog .quiet {
+  background: var(--tag);
+}
+
+.card-dialog .quiet:hover {
+  background: var(--press);
+}
+
+.card-dialog .primary[aria-disabled="true"] {
+  background: var(--tag);
+  color: var(--muted);
+  cursor: default;
 }
 
 /* Settings' way back to the opening card. */
@@ -4443,7 +4795,8 @@ input[type="range"] {
     border-radius: 0;
   }
 
-  .chat {
+  .chat,
+  .chat-size {
     display: none;
   }
 
@@ -4478,7 +4831,7 @@ input[type="range"] {
     border-width: 1px 0 0;
   }
 
-  .rail .brand {
+  .rail .brand-link {
     display: none;
   }
 
@@ -4497,7 +4850,8 @@ input[type="range"] {
     margin: 0 4px;
   }
 
-  /* Menus open up from the rail, across the screen. */
+  /* Menus open up from the rail, across the screen. The studies' menu drops from
+     the study's name. */
   .popover,
   .notice-list {
     position: fixed;
@@ -4505,6 +4859,13 @@ input[type="range"] {
     width: auto;
     max-height: 70vh;
     overflow-y: auto;
+  }
+
+  .workspace-head .study-menu,
+  .app[data-tab="map"] .workspace-head .study-menu {
+    position: absolute;
+    inset: 50px 4px auto 4px;
+    width: auto;
   }
 
   .phone-only {
@@ -4560,12 +4921,10 @@ input[type="range"] {
   }
 
   .study-page,
+  .start,
+  .demos,
   .files {
     padding: 10px 16px 32px;
-  }
-
-  .sim-head {
-    padding: 2px 10px 8px 16px;
   }
 
   .headlines .figure {
@@ -4642,6 +5001,8 @@ input[type="range"] {
   .decide select,
   .settings-field select,
   .decide input,
+  .field input,
+  .card-dialog,
   .suggestions button,
   .guide-next button,
   .need .action {
@@ -4819,7 +5180,7 @@ input[type="range"] {
   }
 
   .rail-item,
-  .studies-list a,
+  .study-menu [role^="menuitem"],
   .notice {
     border-radius: 19px;
   }
@@ -4832,7 +5193,13 @@ input[type="range"] {
 
   .segmented .options,
   .segmented label,
-  .studies-list .swatch,
+  .study-menu .swatch,
+  .tiles .swatch,
+  .tiles .mark,
+  .start-new,
+  .app[data-tab="map"] .study-switch,
+  .field input,
+  .card-dialog .actions button,
   .tabs,
   .tab,
   .tab .busy-dot,

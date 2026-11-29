@@ -241,6 +241,14 @@ describe("Service", () => {
     });
   });
 
+  describe("studies", () => {
+    it("say who opened them and when", () => {
+      const { openedBy, openedAt } = service.viewStudy("lawrence");
+      const opened = service.log.since(0).find((entry) => entry.type === "study.opened");
+      assert.deepEqual([openedBy, openedAt], ["agent:lead", opened?.at]);
+    });
+  });
+
   describe("finding quotes", () => {
     it("need a quote that exists", () => {
       const finding = (quote: string) => NewFinding.parse({ id: "f", label: "Survey", text: "Positive", tone: "positive", citation: { contextId: "plan", page: 2, quote } });
@@ -699,11 +707,43 @@ describe("visitors", () => {
     assert.deepEqual(causes(root.viewFor(B)), [40, 10, ["Planner's change", "B's change"]]);
   });
 
-  it("can't open a study, add a source, approve a skill, remove content, drop a need or take a file down", () => {
+  it("open a study of their own, which only they see, under an id nobody has used in their view", () => {
+    const shared = structuredClone(root.state);
+    const view = root.viewFor(A);
+    const opened = view.openStudy("guest:a", NewStudy.parse({ id: "mine", title: CANARY, brief: "Theirs" }));
+    assert.deepEqual([opened.id, opened.title, opened.openedBy], ["mine", CANARY, "guest:a"]);
+    view.addFigure("agent:lead", "mine", cited("riders", 1680, 1, "ridership increase of 1,680 customers"));
+    view.recordActivity("guest:a", "mine", { kind: "message", text: CANARY });
+    assert.deepEqual(root.state, shared);
+    const mine = root.viewFor(A);
+    assert.deepEqual(mine.studies().map((s) => s.id), ["lawrence", "mine"]);
+    assert.deepEqual(mine.viewStudy("mine").figures.map((f) => f.id), ["riders"]);
+    for (const other of [root, root.viewFor(B)]) {
+      assert.deepEqual(other.studies().map((s) => s.id), ["lawrence"]);
+      assert.equal(JSON.stringify(other.studies()).includes(CANARY), false);
+      rejects(() => other.viewStudy("mine"), "not_found");
+    }
+    // Their own id again, or the shared record's, is taken. Another visitor's is free.
+    rejects(() => mine.openStudy("guest:a", NewStudy.parse({ id: "mine", title: "Again" })), "study_exists");
+    rejects(() => mine.openStudy("guest:a", NewStudy.parse({ id: "lawrence", title: "Taken" })), "study_exists");
+    assert.doesNotThrow(() => root.viewFor(B).openStudy("guest:b", NewStudy.parse({ id: "mine", title: "B's" })));
+    assert.equal(root.viewFor(A).viewStudy("mine").title, CANARY);
+  });
+
+  it("give way to a study the shared record opens later under the same id, with all their work in it", () => {
+    const view = root.viewFor(A);
+    view.openStudy("guest:a", NewStudy.parse({ id: "mine", title: CANARY }));
+    view.addFigure("agent:lead", "mine", cited("riders", 1680, 1, "ridership increase of 1,680 customers"));
+    root.openStudy("agent:lead", NewStudy.parse({ id: "mine", title: "Shared" }));
+    const after = root.viewFor(A).viewStudy("mine");
+    assert.deepEqual([after.title, after.openedBy, after.figures], ["Shared", "agent:lead", []]);
+    assert.equal(JSON.stringify(root.viewFor(A).studies()).includes(CANARY), false);
+  });
+
+  it("can't add a source, approve a skill, remove content, drop a need or take a file down", () => {
     const view = root.viewFor(A);
     const { seq } = view.recordActivity("guest:a", "lawrence", { kind: "message", text: CANARY });
     const head = root.log.head().seq;
-    rejects(() => view.openStudy("guest:a", NewStudy.parse({ id: "mine", title: "Mine" })), "shared_only");
     rejects(() => view.addContext("agent:lead", NewContext.parse({ id: "mine", title: "Mine", text: CANARY })), "shared_only");
     rejects(() => view.registerSkill("agent:lead", "mine", { version: "1", description: "Mine" }), "shared_only");
     rejects(() => view.removeContent("agent:lead", seq, "Mine"), "shared_only");

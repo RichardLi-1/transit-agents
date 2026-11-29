@@ -631,6 +631,10 @@ export type StudyView = {
   trial?: { startedOn: string; reviewOn: string };
   watch: string[];
   project: string[];
+  // Who opened it, as role:name, and when. The scripted replay, agent:replay,
+  // opened the sample studies.
+  openedBy?: string;
+  openedAt?: string;
   figures: FigureView[];
   checks: CheckView[];
   findings: FindingView[];

@@ -1,10 +1,10 @@
-// The slim rail down the app's left edge: the studies, then what belongs to the
-// app rather than a study: notifications, spend, the system page, the docs, settings and the account.
-// Up and down move along it; a menu closes on Escape, giving focus back.
+// The slim rail down the app's left edge: the app's mark, which goes to the landing
+// page, then what belongs to the app rather than a study: notifications, spend, the
+// docs, settings and the account. The studies are a menu on the study's name. Up and
+// down move along the rail; a menu closes on Escape, giving focus back.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import type { ModelChoices, StudyView } from "@transit-agents/contracts";
-import { studyColor } from "../map/views.ts";
+import type { ModelChoices } from "@transit-agents/contracts";
 import { isGuest, signIn, signOut, type Session } from "../session.ts";
 import { showIntro } from "../intro.ts";
 import { readChoice, setChoice, type ThemeChoice } from "../theme.ts";
@@ -12,11 +12,8 @@ import { chooseModel, modelLabel, shownModel } from "../models.ts";
 import { LineIcon } from "./icons.tsx";
 
 type Props = {
-  studies: StudyView[];
-  studyId: string | null;
   session: Session | null;
   testBuild: boolean;
-  onSelect: (id: string) => void;
   // The notifications bell and its list, which keep their own state.
   notices: ComponentChildren;
 };
@@ -24,72 +21,16 @@ type Props = {
 const ITEMS = ".rail-item";
 
 // The app's mark, the icon's line with a stop at each end, in the words' colour:
-// the line's own colour belongs to the map.
+// the line's own colour belongs to the map. It goes to the landing page.
 const BrandMark = () => (
-  <svg class="brand" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-    <path d="M8.400 25.300h7L26.900 13.800v-3.700" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" />
-    <circle cx="5.100" cy="25.300" r="3.300" fill="none" stroke="currentColor" stroke-width="2.800" />
-    <circle cx="26.900" cy="6.800" r="3.300" fill="none" stroke="currentColor" stroke-width="2.800" />
-  </svg>
+  <a class="brand-link" href="/" aria-label="Transit Agents">
+    <svg class="brand" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <path d="M8.400 25.300h7L26.900 13.800v-3.700" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" />
+      <circle cx="5.100" cy="25.300" r="3.300" fill="none" stroke="currentColor" stroke-width="2.800" />
+      <circle cx="26.900" cy="6.800" r="3.300" fill="none" stroke="currentColor" stroke-width="2.800" />
+    </svg>
+  </a>
 );
-
-// A study's state in a word, for its row in the list.
-function stateOf(study: StudyView): string {
-  if (study.decision) return { adopt: "Adopted", reject: "Not adopted", defer: "Deferred", amend: "Amended" }[study.decision.outcome];
-  if (study.findings.some((f) => f.tone === "unrated") || study.checks.some((c) => c.status === "unverified")) return "Awaiting a planner";
-  return "Open";
-}
-
-function Studies({ studies, studyId, onSelect }: Pick<Props, "studies" | "studyId" | "onSelect">) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (!menu.current?.contains(event.target as Node) && !button.current?.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
-  const close = () => {
-    setOpen(false);
-    button.current?.focus();
-  };
-  return (
-    // A disclosure: the list follows its button in the tab order, and Escape closes it.
-    <div class="rail-menu" onKeyDown={(event) => event.key === "Escape" && open && close()}>
-      <button ref={button} type="button" class="rail-item" aria-expanded={open} aria-controls="study-list" onClick={() => setOpen(!open)}>
-        <LineIcon name="studies" />
-        <span class="rail-label">Studies</span>
-      </button>
-      <div id="study-list" ref={menu} class="popover studies-list" hidden={!open}>
-        <h2 class="sr-only">Studies</h2>
-        <ul>
-          {studies.map((study) => (
-            <li key={study.id}>
-              <a
-                href={`#${study.id}`}
-                aria-current={study.id === studyId ? "page" : undefined}
-                onClick={(event) => {
-                  event.preventDefault();
-                  onSelect(study.id);
-                  close();
-                }}
-              >
-                <span class="swatch" style={{ background: `#${studyColor(study.line)}` }} aria-hidden="true" />
-                <span class="words">
-                  <span class="name">{study.title}</span>
-                  <span class="state">{stateOf(study)}</span>
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
 
 const APPEARANCE: [ThemeChoice, string][] = [
   ["system", "System"],
@@ -205,7 +146,7 @@ function Account({ session, testBuild }: { session: Session | null; testBuild: b
   );
 }
 
-export function Rail({ studies, studyId, session, testBuild, onSelect, notices }: Props) {
+export function Rail({ session, testBuild, notices }: Props) {
   const nav = useRef<HTMLElement>(null);
   // Up and down step through the rail's items, as in a toolbar.
   const step = (event: KeyboardEvent) => {
@@ -223,16 +164,11 @@ export function Rail({ studies, studyId, session, testBuild, onSelect, notices }
   return (
     <nav ref={nav} class="rail" aria-label="App" onKeyDown={step}>
       <BrandMark />
-      <Studies studies={studies} studyId={studyId} onSelect={onSelect} />
       <div class="rail-foot">
         {notices}
         <a class="rail-item" href="/spend/">
           <LineIcon name="spend" />
           <span class="rail-label">Spend</span>
-        </a>
-        <a class="rail-item" href="/system/">
-          <LineIcon name="system" />
-          <span class="rail-label">System</span>
         </a>
         <a class="rail-item" href="/docs/">
           <LineIcon name="docs" />

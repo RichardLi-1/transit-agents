@@ -73,7 +73,12 @@ describe("visitors' privacy", () => {
   let observers: Who[];
   // A's own ids, none of them holding the canary, so a refusal that names one
   // shows only what the caller sent.
-  const ids = { figure: `fig${randomBytes(4).toString("hex")}`, need: `need${randomBytes(4).toString("hex")}`, finding: `find${randomBytes(4).toString("hex")}` };
+  const ids = {
+    figure: `fig${randomBytes(4).toString("hex")}`,
+    need: `need${randomBytes(4).toString("hex")}`,
+    finding: `find${randomBytes(4).toString("hex")}`,
+    study: `study${randomBytes(4).toString("hex")}`,
+  };
   // A whole PNG of A's own: its private chunk a length nobody else's has.
   const png = padded(SAMPLE.png, SAMPLE.png.length + 12 + 16 + (randomBytes(1)[0] as number));
   const sha = createHash("sha256").update(png).digest("hex");
@@ -130,6 +135,10 @@ describe("visitors' privacy", () => {
     await ok(request(forA, "POST", "/v1/studies/lawrence/needs", { id: ids.need, ...need, title: `Poster ${canary}` }));
     await ok(request(forA, "POST", "/v1/studies/lawrence/findings", { id: ids.finding, label: "Visitor", text: `Said ${canary}`, tone: "mixed", citation: CITATION }));
     await ok(request(forA, "POST", "/v1/studies/lawrence/activity", { kind: "usage", model: "gemini-3-flash", inputTokens: 1000, outputTokens: 100, costUsd: 0.01 }));
+    // A study of A's own, with A's question in it and the agent's figure for A.
+    await ok(request(a, "POST", "/v1/studies", { id: ids.study, title: `Study ${canary}`, brief: `Brief ${canary}` }));
+    await ok(request(a, "POST", `/v1/studies/${ids.study}/activity`, { kind: "message", text: `Asked ${canary}` }));
+    await ok(request(forA, "POST", `/v1/studies/${ids.study}/figures`, { id: "riders", label: `Their riders ${canary}`, value: 1680, basis: { kind: "cited", citation: CITATION } }));
     // The media agent takes A's request on, then sends the file with its claim.
     const claim = "claim-of-the-lead-agent-for-a";
     await ok(request(forA, "POST", "/v1/studies/lawrence/needs/poster/claim", { claim }));
@@ -167,6 +176,7 @@ describe("visitors' privacy", () => {
           .replace("{figure}", figure);
       out.push({ path: fill("riders") + query });
       if (template.includes("{figure}")) out.push({ path: fill(ids.figure) + query, named: ids.figure });
+      if (template.startsWith("/v1/studies/{id}")) out.push({ path: fill("riders").replace("/lawrence", `/${ids.study}`) + query, named: ids.study });
       if (template.startsWith("/v1/media")) for (const own of Object.values(ids)) out.push({ path: fill("riders", own), named: own });
     }
     if (out.length < 20) throw new Error("Too few routes to sweep");
@@ -190,6 +200,8 @@ describe("visitors' privacy", () => {
         const response = await request(who, "GET", path);
         const text = await response.text();
         assert.deepEqual(leaks(text), [], `${who.name}: GET ${path}`);
+        // A's study's id shows only where the caller named it.
+        if (named !== ids.study) assert.equal(text.includes(ids.study), false, `${who.name}: GET ${path}`);
         if (named) await sameAsMadeUp(who, "GET", path, named);
       }
     }
@@ -209,6 +221,7 @@ describe("visitors' privacy", () => {
       await sameAsMadeUp(who, "POST", `/v1/studies/lawrence/figures/${ids.figure}/accept`, ids.figure);
       await sameAsMadeUp(who, "POST", `/v1/studies/lawrence/needs/${ids.need}/dismiss`, ids.need, { reason: "Not wanted" });
       await sameAsMadeUp(who, "POST", `/v1/studies/lawrence/needs/poster/media/${sha}/withdraw`, sha, { reason: "Not wanted" });
+      await sameAsMadeUp(who, "POST", `/v1/studies/${ids.study}/activity`, ids.study, { kind: "message", text: "Hello" });
       assert.deepEqual(service.log.head(), head, who.name);
     }
     // An agent acting for B, taking on A's need.
@@ -301,6 +314,9 @@ describe("visitors' privacy", () => {
     const compare = await read(`/v1/studies/lawrence/compare?from=${from}`);
     const forecast = compare.figures.find((figure: { id: string }) => figure.id === "forecast");
     assert.ok(forecast.causes.some((cause: { reason: string }) => cause.reason === `Growth ${canary}`));
+    const own = await read(`/v1/studies/${ids.study}`);
+    assert.deepEqual([own.title, own.openedBy, own.figures[0].label], [`Study ${canary}`, `guest:${aId}`, `Their riders ${canary}`]);
+    assert.match(log, new RegExp(`Asked ${canary}`));
     const timeline = await read("/v1/studies/lawrence/timeline");
     assert.ok(timeline.forecast.some((f: { label: string }) => f.label === `Riders ${canary}`));
     assert.equal((await read("/v1/usage")).total.calls, 1);

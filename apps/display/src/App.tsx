@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CheckView, Context, FindingView, StudyView, Timeline } from "@transit-agents/contracts";
 import { Chat } from "./components/Chat.tsx";
+import { DEMOS, Demos, DemoWindow, type OpenDemo } from "./components/Demos.tsx";
 import { Files } from "./components/Files.tsx";
 import { LineIcon } from "./components/icons.tsx";
 import { MapView } from "./components/MapView.tsx";
+import { NewStudy } from "./components/NewStudy.tsx";
 import { Notices } from "./components/Notices.tsx";
 import { QuickLook, type Opened } from "./components/QuickLook.tsx";
 import { Intro } from "./components/Intro.tsx";
 import { Rail } from "./components/Rail.tsx";
+import { Start } from "./components/Start.tsx";
+import { StudyMenu } from "./components/StudyMenu.tsx";
 import { StudyPage } from "./components/StudyPage.tsx";
 import { spatialLayer } from "./spatial.ts";
 import { TimeBar } from "./components/TimeBar.tsx";
@@ -16,8 +20,9 @@ import { isTestBuild } from "./host.ts";
 import type { Notice } from "./notify.ts";
 import { shownStudy } from "./preview.ts";
 import { reveal } from "./reveal.ts";
-import { canAdd, canCreate, canDecide, canPost, useSession } from "./session.ts";
+import { canAdd, canCreate, canDecide, canOpen, canPost, isGuest, useSession } from "./session.ts";
 import { Simulator } from "./simulator.ts";
+import { isSample, ownStudies } from "./studies.ts";
 import { useStore } from "./store.ts";
 import { nextTab, TABS, tabFor, type Tab } from "./tabs.ts";
 import { dateToMs } from "./time.ts";
@@ -58,10 +63,8 @@ function written(node: TraceNode): string | undefined {
 const number = (value: number) => (value < 0 ? `(−${decimal.format(-value)})` : decimal.format(value));
 
 const FIRST_REVIEW_DAYS = 365;
+const DEMO_SRC = Object.fromEntries(DEMOS.map((demo) => [demo.id, demo.src]));
 const TEST_BUILD = isTestBuild(location.hostname);
-
-// The study shown first. The others are a pick away, and new work takes the focus.
-const LEAD = "ontario-line-don-mills";
 
 // A phone, as styles.css lays it out: the chat is a tab of the workspace.
 const PHONE = "(max-width: 860px)";
@@ -99,32 +102,68 @@ export function App() {
   const [viewing, setViewing] = useState(false);
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [tab, setTabState] = useState<Tab>(readTab);
-  // The simulator loads once its tab first shows, and again to replay a run.
-  const [simulator, setSimulator] = useState<{ src: string; key: number } | null>(null);
+  // The demo open in its window, the simulator's to replay a run. Each opening loads it afresh.
+  const [simulator, setSimulator] = useState<OpenDemo | null>(null);
+  const loads = useRef(0);
   // A layer a figure was measured on, to show on the map; n counts each ask.
   const [focusLayer, setFocusLayer] = useState<{ id: string; n: number } | null>(null);
+  // New study is open, and what focus goes back to after it.
+  const [creating, setCreating] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  // The study just opened, until the log's list has it.
+  const [created, setCreated] = useState<StudyView | null>(null);
   const phone = usePhone();
   const tabs = useRef<HTMLDivElement>(null);
 
   const setTab = useCallback((next: Tab) => {
     setTabState(next);
-    if (next === "sim") setSimulator((now) => now ?? { src: "/simulator/", key: 0 });
     try {
       sessionStorage.setItem(TAB_KEY, next);
     } catch {
       // Kept for the page only.
     }
   }, []);
-  // The chat is a tab only on a phone. Wider, it's always beside the workspace.
-  const current: Tab = tab === "chat" && !phone ? "study" : tab;
+  // On a phone the chat is a tab. Wider, it's beside the workspace, and its tab is
+  // the chat on its own, filling the workspace, a button on the chat away.
+  const current: Tab = tab;
+  const latest = useRef({ current, phone });
+  latest.current = { current, phone };
+  // The tab the chat on its own goes back to.
+  const back = useRef<Tab>("study");
+  useEffect(() => {
+    if (current !== "chat") back.current = current;
+  }, [current]);
+  // Wider than a phone, the chat grows into the workspace or shrinks back to its
+  // place as one view becomes the other, where the browser can and motion is wanted.
+  const moveTo = useCallback(
+    (next: Tab) => {
+      const { current: from, phone: narrow } = latest.current;
+      const grows = !narrow && (from === "chat") !== (next === "chat");
+      if (!grows || !("startViewTransition" in document) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setTab(next);
+      const root = document.documentElement;
+      root.classList.add("chat-moving");
+      // The new view is taken once the display has drawn it.
+      const transition = document.startViewTransition(() => {
+        setTab(next);
+        return new Promise<void>((resolve) => setTimeout(resolve));
+      });
+      void transition.finished.finally(() => root.classList.remove("chat-moving"));
+    },
+    [setTab],
+  );
   // Off the Map tab the map is the backdrop, blurred and still, so time stops too.
   const ambient = current !== "map";
-  useEffect(() => {
-    if (current === "sim") setSimulator((now) => now ?? { src: "/simulator/", key: 0 });
-  }, [current]);
 
-  const studyId = selected ?? store.focus ?? (store.studies.find((s) => s.id === LEAD) ?? store.studies[0])?.id ?? null;
-  const study = store.studies.find((s) => s.id === studyId) ?? null;
+  const studies = useMemo(
+    () => (created && !store.studies.some((s) => s.id === created.id) ? [...store.studies, created] : store.studies),
+    [store.studies, created],
+  );
+  // The study picked, else one of the viewer's own: where new work is, or the newest.
+  // A sample shows only when picked: with none of their own, the viewer starts with
+  // New study and the samples.
+  const focused = studies.find((s) => s.id === store.focus);
+  const studyId = selected ?? (focused && !isSample(focused) ? focused.id : null) ?? ownStudies(studies)[0]?.id ?? null;
+  const study = studies.find((s) => s.id === studyId) ?? null;
   const shown = useMemo(() => shownStudy(study, preview), [study, preview]);
 
   const clock = useMemo(() => new Simulator(), []);
@@ -178,7 +217,7 @@ export function App() {
       const layer = figure ? spatialLayer(figure) : null;
       if (layer) {
         setFocusLayer((now) => ({ id: layer, n: (now?.n ?? 0) + 1 }));
-        return setTab("map");
+        return moveTo("map");
       }
       const response = await api(`/v1/studies/${studyId}/figures/${figureId}/trace`);
       if (!response.ok) return;
@@ -203,7 +242,7 @@ export function App() {
       walk(trace);
       setOpened({ title: trace.label, value: trace.value, unit: trace.unit, by: trace.entry?.actor, formula: written(trace), sources: leaves, steps });
     },
-    [studyId, study],
+    [studyId, study, moveTo],
   );
 
   const openCitation = useCallback((item: CheckView | FindingView) => {
@@ -236,13 +275,40 @@ export function App() {
       if (notice.target.kind === "document") return void window.open(notice.target.url, "_blank", "noopener");
       select(notice.studyId);
       const to = tabFor(notice.target.kind, phone);
-      if (to) setTab(to);
+      if (to) moveTo(to);
       void reveal(notice.target, notice.studyId);
     },
-    [select, phone],
+    [select, phone, moveTo],
   );
 
   const closeQuickLook = useCallback(() => setOpened(null), []);
+
+  const openDemo = useCallback((id: string, src?: string) => {
+    loads.current += 1;
+    setSimulator({ id, src: src ?? DEMO_SRC[id] ?? "/", key: loads.current });
+  }, []);
+  const closeDemo = useCallback(() => setSimulator(null), []);
+
+  const newStudy = useCallback((from: HTMLElement) => {
+    opener.current = from;
+    setCreating(true);
+  }, []);
+  const closeNewStudy = useCallback(() => {
+    setCreating(false);
+    const back = opener.current?.isConnected ? opener.current : document.querySelector<HTMLElement>("#study-title button");
+    back?.focus();
+  }, []);
+  const openedStudy = useCallback(
+    (made: StudyView) => {
+      setCreated(made);
+      select(made.id);
+      moveTo("study");
+      // Focus comes back to the study's name, which is now the new study's.
+      opener.current = null;
+      setCreating(false);
+    },
+    [select, moveTo],
+  );
 
   // The Files tab shows drafts made since this tab first loaded the log, so a new
   // tab starts clean; a reload keeps them. The chat still has every document.
@@ -275,23 +341,26 @@ export function App() {
     const next = nextTab(visible.map((t) => t.id), current, event.key);
     if (!next) return;
     event.preventDefault();
-    setTab(next);
+    moveTo(next);
     tabs.current?.querySelector<HTMLElement>(`#tab-${next}`)?.focus();
   };
 
   return (
     <div class="app" data-tab={current}>
       <Rail
-        studies={store.studies}
-        studyId={studyId}
         session={session}
         testBuild={TEST_BUILD}
-        onSelect={select}
-        notices={<Notices notices={store.heard.notices} studies={store.studies} covered={opened !== null || viewing} onScreen={studyId} onReview={review} />}
+        notices={<Notices notices={store.heard.notices} studies={studies} covered={opened !== null || viewing || creating || simulator !== null} onScreen={studyId} onReview={review} />}
       />
       <main class="workspace" aria-labelledby="study-title">
         <header class="workspace-head">
-          <h1 id="study-title">{shown?.title ?? "Transit Agents"}</h1>
+          <StudyMenu
+            studies={studies}
+            studyId={studyId}
+            title={shown?.title ?? "Studies"}
+            onSelect={select}
+            onNew={canOpen(session?.me ?? null) ? newStudy : undefined}
+          />
           <div ref={tabs} class="tabs" role="tablist" aria-label="Views" onKeyDown={onTabKey}>
             {visible.map(({ id, label, icon }) => {
               const busy = id === "files" && store.reading !== null;
@@ -305,8 +374,8 @@ export function App() {
                   class={id === "chat" ? "tab phone-only" : "tab"}
                   aria-selected={current === id}
                   aria-controls={id === "chat" ? "chat" : `panel-${id}`}
-                  tabIndex={current === id ? 0 : -1}
-                  onClick={() => setTab(id)}
+                  tabIndex={(visible.some((t) => t.id === current) ? current : visible[0]?.id) === id ? 0 : -1}
+                  onClick={() => moveTo(id)}
                 >
                   <LineIcon name={icon} size={18} />
                   {label}
@@ -328,6 +397,9 @@ export function App() {
         </header>
 
         <section id="panel-study" class="panel study-panel" role="tabpanel" aria-labelledby="tab-study" hidden={current !== "study"}>
+          {!shown && store.loaded && (
+            <Start samples={studies.filter(isSample)} onNew={canOpen(session?.me ?? null) ? newStudy : undefined} onSelect={select} />
+          )}
           {shown && (
             <StudyPage
               study={shown}
@@ -341,7 +413,7 @@ export function App() {
               onCitation={openCitation}
               onLayer={(id) => {
                 setFocusLayer((now) => ({ id, n: (now?.n ?? 0) + 1 }));
-                setTab("map");
+                moveTo("map");
               }}
             />
           )}
@@ -385,23 +457,19 @@ export function App() {
           />
         </section>
 
-        <section id="panel-sim" class="panel sim-panel" role="tabpanel" aria-labelledby="tab-sim" hidden={current !== "sim"}>
-          {simulator && (
-            <>
-              <div class="sim-head">
-                <p>
-                  <strong>Intersection Simulator 4.2</strong> · Don Mills & Eglinton, sample data
-                </p>
-                <a class="icon-link wide" href={simulator.src} target="_blank" rel="noopener">
-                  <LineIcon name="open" size={16} />
-                  New window
-                </a>
-              </div>
-              <iframe key={simulator.key} src={simulator.src} title="Intersection simulator" />
-            </>
-          )}
+        <section id="panel-demo" class="panel" role="tabpanel" aria-labelledby="tab-demo" hidden={current !== "demo"}>
+          <Demos onOpen={openDemo} />
         </section>
       </main>
+      <button
+        type="button"
+        class="chat-size"
+        aria-label={current === "chat" ? "Collapse chat" : "Expand chat"}
+        title={current === "chat" ? "Collapse chat" : "Expand chat"}
+        onClick={() => moveTo(current === "chat" ? back.current : "chat")}
+      >
+        <LineIcon name={current === "chat" ? "collapse" : "expand"} size={18} />
+      </button>
       <Chat
         store={store}
         studyId={studyId}
@@ -410,12 +478,11 @@ export function App() {
         ping={{ to: session?.config ? (session.config.executive ?? null) : undefined, can: canDecide(session?.me ?? null) }}
         onPage={openPage}
         models={session?.config?.models}
-        onSimulator={() => {
-          setSimulator((now) => ({ src: "/simulator/#replay", key: (now?.key ?? 0) + 1 }));
-          setTab("sim");
-        }}
+        onSimulator={() => openDemo("simulator", "/simulator/#replay")}
       />
       <QuickLook opened={opened} contexts={store.contexts} onClose={closeQuickLook} />
+      <DemoWindow opened={simulator} onClose={closeDemo} />
+      <NewStudy open={creating} taken={studies.map((s) => s.id)} visitor={isGuest(session?.me ?? null)} onClose={closeNewStudy} onOpened={openedStudy} />
       <Intro />
     </div>
   );

@@ -17,14 +17,16 @@ export type Session = {
 };
 
 // What the service lets the display's role do, so the display offers nothing else:
-// adding context, posting to a study's chat, asking for engagement media, and
-// deciding. A guest does all but add context and decide, in their own sandbox.
+// adding context, posting to a study's chat, asking for engagement media, opening
+// a study, and deciding. A guest does all but add context and decide, in their own
+// sandbox.
 const ADDS: Role[] = ["integration", "agent", "planner"];
 const POSTS: Role[] = ["agent", "planner", "guest"];
 export const isGuest = (me: Me | null) => me?.role === "guest";
 export const canAdd = (me: Me | null) => Boolean(me && ADDS.includes(me.role));
 export const canPost = (me: Me | null) => Boolean(me && POSTS.includes(me.role));
 export const canCreate = (me: Me | null) => me?.role === "planner" || isGuest(me);
+export const canOpen = (me: Me | null) => me?.role === "planner" || isGuest(me);
 export const canDecide = (me: Me | null) => me?.role === "planner";
 
 type AppState = { hash?: string };

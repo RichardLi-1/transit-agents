@@ -277,12 +277,17 @@ export class Service {
 
   // The shared record plus one visitor's own entries, built for each request from
   // a copy of the shared state, so nothing done through it changes the shared
-  // record. An entry the shared record no longer allows is skipped.
+  // record. An entry the shared record no longer allows is skipped. So is a study
+  // a visitor opened under an id the shared record has opened since, with all
+  // their work in it: it would otherwise take the shared study's place for them.
   viewFor(audience: string | null): Service {
     const root = this.audience === null ? this : (Object.getPrototypeOf(this) as Service);
     if (audience === null) return root;
     const state = structuredClone(root.state);
+    const shadowed = new Set<string>();
     for (const entry of this.log.own(audience)) {
+      if (entry.type === "study.opened" && entry.studyId && root.state.studies.has(entry.studyId)) shadowed.add(entry.studyId);
+      if (entry.studyId && shadowed.has(entry.studyId)) continue;
       try {
         apply(state, entry);
       } catch {
@@ -394,8 +399,9 @@ export class Service {
 
   // --- Studies -------------------------------------------------------------
 
+  // A visitor opens one in their own sandbox, where only they and the agents acting
+  // for them see it. An id the shared record or their sandbox has is taken.
   openStudy(actor: string, input: z.output<typeof NewStudySchema>): StudyView {
-    if (this.audience) throw sharedOnly("Studies are opened");
     if (this.state.studies.has(input.id)) throw new ApiError(409, "study_exists", `Study "${input.id}" already exists`);
     this.commit({ actor, type: "study.opened", studyId: input.id, data: input });
     return this.viewStudy(input.id);
@@ -1284,6 +1290,8 @@ export class Service {
       ...(study.trial ? { trial: study.trial } : {}),
       watch: study.watch,
       project: study.project,
+      openedBy: study.openedBy,
+      openedAt: study.openedAt,
       figures: viewFigures(study, values),
       checks,
       findings,
