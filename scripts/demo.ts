@@ -16,7 +16,7 @@ const url = `http://127.0.0.1:${port}`;
 if (process.argv.includes("--fresh")) {
   for (const file of ["log.db", "log.db-shm", "log.db-wal"]) rmSync(join(data, file), { force: true });
 }
-if (!existsSync(join(root, "apps/display/dist/index.html"))) {
+if (!existsSync(join(root, "apps/display/dist/app/index.html"))) {
   console.error("Build the display first: npm run build");
   process.exit(1);
 }
@@ -83,6 +83,6 @@ const run = (script: string) => [...settings, "npm run", script].join(" ");
 const media = [...settings, "agents/.venv/bin/python agents/media.py listen"].join(" ");
 // npm run dev starts the agents itself, so it skips these hints.
 if (!process.env.DEV_ALL) console.log(
-  `\nDisplay: ${url}\nNext: ${run("replay")}, then ${run("decide")}\nFor Gemini to answer the chat: ${run("agent")}\n` +
+  `\nDisplay: ${url}/app/\nNext: ${run("replay")}, then ${run("decide")}\nFor Gemini to answer the chat: ${run("agent")}\n` +
     `Engagement media, with GEMINI_API_KEY in agents/.env: ${media}\n`,
 );

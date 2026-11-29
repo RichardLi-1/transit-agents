@@ -619,6 +619,16 @@ describe("webhooks", () => {
     assert.equal(payload.head.seq, payload.entry.seq);
   });
 
+  it("links a Slack notice to its study in the app", async () => {
+    const { sent, post } = recorder();
+    const { call } = setup({ post });
+    await call("POST", "/v1/studies", "agent-token", STUDY);
+    await call("POST", "/v1/subscriptions", "integration-token", { url: "https://hook.test/x", format: "slack" });
+    await call("POST", "/v1/studies/lawrence/decisions", "planner-token", DECISION);
+    await settle();
+    assert.match(JSON.parse(sent[0]?.body ?? "{}").text, /<https:\/\/example\.test\/app\/#lawrence\|Open>$/);
+  });
+
   it("gives the shared record's head as the witness, which visitors' work doesn't move", async () => {
     let open = () => {};
     const gate = new Promise<void>((resolve) => (open = resolve));
@@ -1107,27 +1117,46 @@ describe("static files", () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), "transit-static-"));
-    mkdirSync(join(dir, "site/spend"), { recursive: true });
-    mkdirSync(join(dir, "site/assets"));
-    mkdirSync(join(dir, "private"));
-    writeFileSync(join(dir, "site/index.html"), "main page");
+    for (const folder of ["site/landing", "site/app", "site/spend", "site/assets", "private"]) mkdirSync(join(dir, folder), { recursive: true });
+    writeFileSync(join(dir, "site/landing/index.html"), "landing page");
+    writeFileSync(join(dir, "site/app/index.html"), "app page");
     writeFileSync(join(dir, "site/spend/index.html"), "spend page");
     writeFileSync(join(dir, "site/assets/app.js"), "script");
     writeFileSync(join(dir, "private/index.html"), "private page");
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  it("serves a folder's own index.html, and the main page for anything else", async () => {
+  it("serves the landing at /, a folder's own index.html, and the landing for anything else", async () => {
     const { app } = setup({ staticDir: join(dir, "site") });
     const body = async (path: string) => (await app.request(path)).text();
-    assert.equal(await body("/"), "main page");
+    assert.equal(await body("/"), "landing page");
+    assert.equal(await body("/?utm_source=linkedin"), "landing page");
+    assert.equal(await body("/app/"), "app page");
+    assert.equal(await body("/app/?m&nointro"), "app page");
+    assert.equal((await app.request("/app/")).headers.get("content-type"), "text/html; charset=utf-8");
     assert.equal(await body("/spend"), "spend page");
     assert.equal(await body("/spend/"), "spend page");
     assert.equal((await app.request("/spend")).headers.get("content-type"), "text/html; charset=utf-8");
     assert.equal(await body("/assets/app.js"), "script");
-    assert.equal(await body("/assets"), "main page");
-    assert.equal(await body("/spend/elsewhere"), "main page");
-    assert.equal(await body("/..%2Fprivate"), "main page");
+    assert.equal(await body("/assets"), "landing page");
+    assert.equal(await body("/spend/elsewhere"), "landing page");
+    assert.equal(await body("/..%2Fprivate"), "landing page");
+  });
+
+  it("sends a resume's link to the app, /app to /app/ and the old /landing to /, keeping the query", async () => {
+    const { app } = setup({ staticDir: join(dir, "site") });
+    const where = async (path: string) => {
+      const response = await app.request(path);
+      assert.equal(response.status, 302, path);
+      return response.headers.get("location");
+    };
+    assert.equal(await where("/?utm_source=resume"), "/app/?utm_source=resume");
+    assert.equal(await where("/?utm_source=resume&utm_medium=pdf&m"), "/app/?utm_source=resume&utm_medium=pdf&m");
+    assert.equal(await where("/app"), "/app/");
+    assert.equal(await where("/app?nointro"), "/app/?nointro");
+    assert.equal(await where("/landing"), "/");
+    assert.equal(await where("/landing/"), "/");
+    assert.equal(await where("/landing/index.html?m"), "/?m");
   });
 
   it("serves the app's manifest, icons and page images as what they are", async () => {
@@ -1143,12 +1172,12 @@ describe("static files", () => {
     assert.equal(await type("/sources/p1.webp"), "image/webp");
   });
 
-  it("serves the main page for an address it can't decode", async () => {
+  it("serves the landing for an address it can't decode", async () => {
     const { app } = setup({ staticDir: join(dir, "site") });
     for (const path of ["/%zz", "/spend/%zz", "/%E0%A4%A"]) {
       const response = await app.request(path);
       assert.equal(response.status, 200, path);
-      assert.equal(await response.text(), "main page");
+      assert.equal(await response.text(), "landing page");
     }
   });
 });

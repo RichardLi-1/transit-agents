@@ -107,9 +107,9 @@ export function gist(answer: string): string | undefined {
   return `${cut.slice(0, cut.lastIndexOf(" ") > 100 ? cut.lastIndexOf(" ") : 199).trimEnd()}…`;
 }
 
-// Where the display opens on a study.
-export const studyLink = (publicUrl: string | undefined, studyId: string) =>
-  publicUrl ? `${publicUrl.replace(/\/+$/, "")}/#${encodeURIComponent(studyId)}` : undefined;
+// The app, at /app, opened on a study, or on none.
+export const studyLink = (publicUrl: string | undefined, studyId?: string) =>
+  publicUrl ? `${publicUrl.replace(/\/+$/, "")}/app/${studyId ? `#${encodeURIComponent(studyId)}` : ""}` : undefined;
 
 const text = (data: unknown, key: string) => {
   const value = (data as Record<string, unknown> | null)?.[key];
@@ -222,7 +222,7 @@ export class Slack {
     if (!raised) return;
     const titles = raised.studies.map((id) => this.service.state.studies.get(id)?.title ?? id);
     const [only] = raised.studies;
-    const link = raised.studies.length === 1 && only ? studyLink(this.publicUrl, only) : this.publicUrl;
+    const link = studyLink(this.publicUrl, raised.studies.length === 1 ? only : undefined);
     this.send(message(raised, titles.join(", ") || "No study's figures change", link));
   }
 

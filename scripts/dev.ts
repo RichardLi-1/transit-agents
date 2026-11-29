@@ -128,5 +128,5 @@ if (!up) {
   if (slackTokens) run("slack", python, [join(root, "agents/slack_bridge.py")], env);
   else if (slack) console.log("To ask the lead from Slack, set SLACK_BOT_TOKEN and SLACK_APP_TOKEN in agents/.env (docs/system.md, Command it from Slack).");
   else console.log("Slack is off. npm run dev -- --slack connects it.");
-  console.log(`\nOpen ${url}. The chat agent and the media agent${slackTokens ? ", and the Slack bridge," : ""} are listening. Ctrl+C stops everything.\n`);
+  console.log(`\nOpen ${url}/app/. The chat agent and the media agent${slackTokens ? ", and the Slack bridge," : ""} are listening. Ctrl+C stops everything.\n`);
 }
