@@ -1844,6 +1844,40 @@ h3 {
   }
 }
 
+/* Moving between pages: the browser morphs what two pages share, where it can. The
+   top bar and the page's title carry over from the landing page and between docs
+   pages, and a post's picture on Posts grows into that post's own. With reduced
+   motion, or in a browser without cross-page view transitions, pages just change. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  .top .pill {
+    view-transition-name: site-nav;
+  }
+
+  .title,
+  .paper-title {
+    view-transition-name: page-title;
+  }
+
+  .post-card[href="/docs/sources/trial/"] .post-art,
+  [data-post="trial"] .hero-box {
+    view-transition-name: hero-trial;
+  }
+
+  .post-card[href="/docs/sources/blog/"] .post-art,
+  [data-post="blog"] .hero-box {
+    view-transition-name: hero-blog;
+  }
+
+  ::view-transition-group(*) {
+    animation-duration: 0.45s;
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+}
+
 /* Phones -------------------------------------------------------------------- */
 
 @media (max-width: 560px) {
