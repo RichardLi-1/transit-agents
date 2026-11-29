@@ -134,7 +134,7 @@ class Form(unittest.TestCase):
 
     def test_reply(self):
         text = reply("- It would cost $1.2B, plan p. 3", "https://transit-agents.fly.dev/", ONTARIO)
-        self.assertEqual(text, "• It would cost $1.2B, plan p. 3\n\n<https://transit-agents.fly.dev/#ontario-line-don-mills|Open the study>")
+        self.assertEqual(text, "• It would cost $1.2B, plan p. 3\n\n<https://transit-agents.fly.dev/app/#ontario-line-don-mills|Open the study>")
         self.assertIn("without an answer", reply("  ", "http://127.0.0.1:4580", ONTARIO))
         long = reply("a " * 3000, "http://127.0.0.1:4580", ONTARIO)
         self.assertLess(len(long), bridge.SLACK_LIMIT + 100)
@@ -229,7 +229,7 @@ class Handle(unittest.TestCase):
         self.bridge(service).handle(event, slack)
         self.assertEqual(service.asked, [("lawrence-sunnybrook", "what would it cost?", "slack:C1:1.5")])
         self.assertEqual(slack.posts, [{"channel": "C1", "thread_ts": "1.5", "text": "Working on it…", "unfurl_links": False}])
-        self.assertEqual(slack.updates, [{"channel": "C1", "ts": "9.1", "text": "*$1.2B*\n\n<http://127.0.0.1:4580/#lawrence-sunnybrook|Open the study>"}])
+        self.assertEqual(slack.updates, [{"channel": "C1", "ts": "9.1", "text": "*$1.2B*\n\n<http://127.0.0.1:4580/app/#lawrence-sunnybrook|Open the study>"}])
 
     def test_the_same_event_twice_is_answered_once(self):
         service = FakeService([[entry(11, "agent:lead", "run.started"), entry(12, "agent:lead", "run.finished")]])
@@ -252,7 +252,7 @@ class Handle(unittest.TestCase):
         self.assertEqual(service.asked, [])
         self.assertEqual(len(slack.posts), 1)
         self.assertIn("Only a signed-in planner can record a decision", slack.posts[0]["text"])
-        self.assertIn("<http://127.0.0.1:4580/#ontario-line-don-mills|Open the study>", slack.posts[0]["text"])
+        self.assertIn("<http://127.0.0.1:4580/app/#ontario-line-don-mills|Open the study>", slack.posts[0]["text"])
 
     def test_no_question_or_no_service(self):
         slack = FakeSlack()
@@ -314,7 +314,7 @@ class Executive(unittest.TestCase):
         service, slack, handler = self.answered()
         handler.handle({"channel": "C1", "ts": "1.7", "thread_ts": "1.5", "text": "<@U07BOT> ping"}, slack)
         self.assertEqual(service.escalated, [(ONTARIO, "Which alignment option to fund.", 12)])
-        self.assertEqual(slack.posts[-1]["text"], "Pinged Jordan Lee on Slack.\n\n<http://127.0.0.1:4580/#ontario-line-don-mills|Open the study>")
+        self.assertEqual(slack.posts[-1]["text"], "Pinged Jordan Lee on Slack.\n\n<http://127.0.0.1:4580/app/#ontario-line-don-mills|Open the study>")
         self.assertEqual(slack.posts[-1]["thread_ts"], "1.5")
         # A second ping is the service's to refuse, in its words.
         handler.handle({"channel": "C1", "ts": "1.8", "thread_ts": "1.5", "text": "ping"}, slack)

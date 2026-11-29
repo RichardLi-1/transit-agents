@@ -200,7 +200,7 @@ def offer(name: str) -> str:
 
 
 def link(public_url: str, study: str) -> str:
-    return f"<{public_url.rstrip('/')}/#{study}|Open the study>"
+    return f"<{public_url.rstrip('/')}/app/#{study}|Open the study>"
 
 
 def reply(answer: str, public_url: str, study: str) -> str:
