@@ -4065,13 +4065,16 @@ input[type="range"] {
   cursor: default;
 }
 
+/* Off, a switch is a pale track with a firm edge, as macOS draws it, so it doesn't
+   read as on or as disabled; the edge keeps 3:1 against the pane. On, it fills green. */
 .switches .knob {
   position: relative;
   width: 34px;
   height: 20px;
   border-radius: 10px;
-  background: #78716c;
-  transition: background 0.2s;
+  background: var(--bubble);
+  box-shadow: inset 0 0 0 1.5px #8a847e;
+  transition: background 0.2s, box-shadow 0.2s;
 }
 
 .switches .knob::after {
@@ -4089,6 +4092,7 @@ input[type="range"] {
 
 .switches [aria-checked="true"] .knob {
   background: var(--pass);
+  box-shadow: inset 0 0 0 1.5px var(--pass);
 }
 
 .switches [aria-checked="true"] .knob::after {
