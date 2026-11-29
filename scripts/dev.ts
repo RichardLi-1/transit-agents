@@ -1,9 +1,12 @@
 // One command for the whole local demo: builds the display, starts the service
-// (seeding it the first time), then the Gemini chat agent and the media agent, and
-// the Slack bridge when Slack's tokens are set. Ctrl+C stops everything.
+// (seeding it the first time), then the Gemini chat agent and the media agent.
+// Slack stays out of it unless asked for with --slack: then the Slack bridge starts
+// when Slack's tokens are set, and the service posts its notices to the webhook.
+// Ctrl+C stops everything.
 //
-// Usage: npm run dev [-- --fresh]. --fresh starts from an empty log. PORT and
-// DATA_DIR work as for the demo; the agents read GEMINI_API_KEY from agents/.env.
+// Usage: npm run dev [-- --fresh] [-- --slack]. --fresh starts from an empty log.
+// PORT and DATA_DIR work as for the demo; the agents read GEMINI_API_KEY from
+// agents/.env.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,15 +28,17 @@ const envFile = (() => {
   }
 })();
 
-// Whether Slack's two tokens are set, in the environment or agents/.env. An empty
-// value in the environment (SLACK_BOT_TOKEN=) switches the bridge off.
-const slackTokens = ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"].every((name) => setting(process.env, envFile, name));
+// Slack only with --slack, so a plain npm run dev never posts to or answers in a
+// workspace. Then the bridge needs Slack's two tokens, in the environment or
+// agents/.env; an empty value in the environment (SLACK_BOT_TOKEN=) still switches it off.
+const slack = process.argv.includes("--slack");
+const slackTokens = slack && ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"].every((name) => setting(process.env, envFile, name));
 
 // The service's settings, from the environment or else agents/.env, so one file
-// holds every setting for the demo: the webhook it posts notices to, the executive
-// a planner can ping, the address its links open, and the presenter's name, which
-// their decisions carry.
-const serviceSettings = fromFile(process.env, envFile, ["SLACK_WEBHOOK_URL", "SLACK_EXECUTIVE", "PUBLIC_URL", "PLANNER_NAME"]);
+// holds every setting for the demo: the address its links open and the presenter's
+// name, which their decisions carry, and with --slack, the webhook it posts notices
+// to and the executive a planner can ping there.
+const serviceSettings = fromFile(process.env, envFile, ["PUBLIC_URL", "PLANNER_NAME", ...(slack ? ["SLACK_WEBHOOK_URL", "SLACK_EXECUTIVE"] : [])]);
 
 // Each process's lines, with its name in front, so one terminal reads clearly.
 const run = (name: string, command: string, args: string[], env: NodeJS.ProcessEnv = {}) => {
@@ -93,7 +98,8 @@ if (spawnSync("npx", ["vite", "build", "apps/display", "--logLevel", "warn"], { 
   process.exit(1);
 }
 
-run("service", process.execPath, ["--disable-warning=ExperimentalWarning", join(root, "scripts/demo.ts"), ...process.argv.slice(2)], { DEV_ALL: "1", ...serviceSettings });
+// Without --slack, a webhook set in the shell is passed as empty, which the service reads as off.
+run("service", process.execPath, ["--disable-warning=ExperimentalWarning", join(root, "scripts/demo.ts"), ...process.argv.slice(2).filter((arg) => arg !== "--slack")], { DEV_ALL: "1", ...(slack ? {} : { SLACK_WEBHOOK_URL: "" }), ...serviceSettings });
 
 // The agents start once the service answers.
 let up = false;
@@ -120,6 +126,7 @@ if (!up) {
   // Computer use from the chat: a planner's ask for the simulator opens it here.
   run("computer", python, [join(root, "agents/computer_listen.py")], env);
   if (slackTokens) run("slack", python, [join(root, "agents/slack_bridge.py")], env);
-  else console.log("To ask the lead from Slack, set SLACK_BOT_TOKEN and SLACK_APP_TOKEN in agents/.env (docs/system.md, Command it from Slack).");
+  else if (slack) console.log("To ask the lead from Slack, set SLACK_BOT_TOKEN and SLACK_APP_TOKEN in agents/.env (docs/system.md, Command it from Slack).");
+  else console.log("Slack is off. npm run dev -- --slack connects it.");
   console.log(`\nOpen ${url}. The chat agent and the media agent${slackTokens ? ", and the Slack bridge," : ""} are listening. Ctrl+C stops everything.\n`);
 }
