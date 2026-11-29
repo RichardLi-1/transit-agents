@@ -759,6 +759,21 @@ h3 {
   }
 }
 
+/* A page without a picture at its head: the words start beside the contents. */
+.paper-grid.no-hero {
+  grid-template-areas: "facts" "contents" "body";
+}
+
+.paper-grid.no-hero > article {
+  margin-top: 0;
+}
+
+@media (min-width: 1180px) {
+  .paper-grid.no-hero {
+    grid-template-areas: "contents body facts";
+  }
+}
+
 /* The contents and the facts: rows between hairlines, small and quiet. */
 .paper-contents ol,
 .paper-facts {
@@ -1486,6 +1501,144 @@ h3 {
 
 .chart-table .table-wrap {
   margin: 8px 0 0;
+}
+
+/* The eval set: counts beside a card's name, two example cases, and the list of
+   every case with its filters. */
+.cards .count {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.tag.refuse {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  color: var(--ink);
+}
+
+.tag.stop {
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+  color: var(--muted);
+}
+
+.case-examples {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin: 18px 0 22px;
+}
+
+.case-card {
+  padding: 18px 20px;
+  border-radius: var(--radius-card);
+}
+
+.case-card .q,
+.case-list .q {
+  margin: 0;
+  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.case-card dl {
+  margin: 12px 0 0;
+  font-size: 15px;
+}
+
+.case-card dl div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--divider);
+}
+
+.case-card dt {
+  color: var(--muted);
+}
+
+.case-card dd {
+  margin: 0;
+}
+
+.case-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 10px 12px;
+  margin: 16px 0 6px;
+}
+
+.case-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.case-filters input,
+.case-filters select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--pane);
+  color: var(--ink);
+  font: 15px var(--font);
+}
+
+.case-count {
+  margin: 10px 0 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.post article > .case-list {
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--divider);
+}
+
+.case-list li {
+  margin: 0;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.case-list li + li {
+  margin-top: 0;
+}
+
+.case-list p {
+  margin: 0;
+}
+
+.case-list .meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.case-list .expect {
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.case-list .id {
+  margin-top: 4px;
+  color: var(--muted);
+  font: 12px var(--mono);
 }
 
 /* Results: big figures, as on the models page, and a table under them. */
