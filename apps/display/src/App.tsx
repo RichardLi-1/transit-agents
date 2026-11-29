@@ -406,6 +406,7 @@ export function App() {
         store={store}
         studyId={studyId}
         canPost={canPost(session?.me ?? null)}
+        canAdd={canAdd(session?.me ?? null)}
         ping={{ to: session?.config ? (session.config.executive ?? null) : undefined, can: canDecide(session?.me ?? null) }}
         onPage={openPage}
         models={session?.config?.models}
