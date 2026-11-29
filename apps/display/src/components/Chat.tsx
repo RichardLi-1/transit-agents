@@ -63,7 +63,7 @@ type Props = {
   ping: Ping;
   // Opens a cited page, as a figure's source opens.
   onPage: (contextId: string, page: number, element: Element) => void;
-  // Shows the intersection simulator, replaying a run, in its tab.
+  // Shows the intersection simulator, replaying a run, in the Demo popup.
   onSimulator: () => void;
   // The models the service offers, one of which the viewer may have chosen in Settings.
   models?: ModelChoices;
@@ -575,7 +575,7 @@ export function Chat({ store, studyId, canPost, canAdd = false, ping, onPage, on
                     onDone={() => {
                       if (streams.current.get(item.seq)) {
                         typed((n) => n + 1);
-                        // An answer that arrived live opens the simulator itself, in its tab.
+                        // An answer that arrived live opens the simulator itself, in the Demo popup.
                         if (simulator(item)) onSimulator();
                       }
                       streams.current.set(item.seq, false);
