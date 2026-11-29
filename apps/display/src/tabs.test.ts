@@ -4,12 +4,12 @@ import { nextTab, tabFor } from "./tabs.ts";
 
 describe("the workspace's tabs", () => {
   it("move with the arrows, round the ends, and to the first and last with Home and End", () => {
-    const ids = ["study", "map", "files", "sim"] as const;
+    const ids = ["study", "map", "files", "demo"] as const;
     assert.equal(nextTab([...ids], "study", "ArrowRight"), "map");
-    assert.equal(nextTab([...ids], "study", "ArrowLeft"), "sim");
-    assert.equal(nextTab([...ids], "sim", "ArrowRight"), "study");
+    assert.equal(nextTab([...ids], "study", "ArrowLeft"), "demo");
+    assert.equal(nextTab([...ids], "demo", "ArrowRight"), "study");
     assert.equal(nextTab([...ids], "files", "Home"), "study");
-    assert.equal(nextTab([...ids], "study", "End"), "sim");
+    assert.equal(nextTab([...ids], "study", "End"), "demo");
     assert.equal(nextTab([...ids], "study", "Enter"), null);
   });
 

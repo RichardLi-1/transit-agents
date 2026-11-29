@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "preact/hooks";
 import type { CheckView, Context, FindingView, StudyView, Timeline } from "@transit-agents/contracts";
 import { Chat } from "./components/Chat.tsx";
+import { DEMOS, Demos, DemoWindow, type OpenDemo } from "./components/Demos.tsx";
 import { Files } from "./components/Files.tsx";
 import { LineIcon } from "./components/icons.tsx";
 import { MapView } from "./components/MapView.tsx";
@@ -62,6 +63,7 @@ function written(node: TraceNode): string | undefined {
 const number = (value: number) => (value < 0 ? `(−${decimal.format(-value)})` : decimal.format(value));
 
 const FIRST_REVIEW_DAYS = 365;
+const DEMO_SRC = Object.fromEntries(DEMOS.map((demo) => [demo.id, demo.src]));
 const TEST_BUILD = isTestBuild(location.hostname);
 
 // A phone, as styles.css lays it out: the chat is a tab of the workspace.
@@ -100,8 +102,9 @@ export function App() {
   const [viewing, setViewing] = useState(false);
   const [timeline, setTimeline] = useState<Timeline | null>(null);
   const [tab, setTabState] = useState<Tab>(readTab);
-  // The simulator loads once its tab first shows, and again to replay a run.
-  const [simulator, setSimulator] = useState<{ src: string; key: number } | null>(null);
+  // The demo open in its window, the simulator's to replay a run. Each opening loads it afresh.
+  const [simulator, setSimulator] = useState<OpenDemo | null>(null);
+  const loads = useRef(0);
   // A layer a figure was measured on, to show on the map; n counts each ask.
   const [focusLayer, setFocusLayer] = useState<{ id: string; n: number } | null>(null);
   // New study is open, and what focus goes back to after it.
@@ -114,7 +117,6 @@ export function App() {
 
   const setTab = useCallback((next: Tab) => {
     setTabState(next);
-    if (next === "sim") setSimulator((now) => now ?? { src: "/simulator/", key: 0 });
     try {
       sessionStorage.setItem(TAB_KEY, next);
     } catch {
@@ -125,9 +127,6 @@ export function App() {
   const current: Tab = tab === "chat" && !phone ? "study" : tab;
   // Off the Map tab the map is the backdrop, blurred and still, so time stops too.
   const ambient = current !== "map";
-  useEffect(() => {
-    if (current === "sim") setSimulator((now) => now ?? { src: "/simulator/", key: 0 });
-  }, [current]);
 
   const studies = useMemo(
     () => (created && !store.studies.some((s) => s.id === created.id) ? [...store.studies, created] : store.studies),
@@ -258,6 +257,12 @@ export function App() {
 
   const closeQuickLook = useCallback(() => setOpened(null), []);
 
+  const openDemo = useCallback((id: string, src?: string) => {
+    loads.current += 1;
+    setSimulator({ id, src: src ?? DEMO_SRC[id] ?? "/", key: loads.current });
+  }, []);
+  const closeDemo = useCallback(() => setSimulator(null), []);
+
   const newStudy = useCallback((from: HTMLElement) => {
     opener.current = from;
     setCreating(true);
@@ -319,7 +324,7 @@ export function App() {
       <Rail
         session={session}
         testBuild={TEST_BUILD}
-        notices={<Notices notices={store.heard.notices} studies={studies} covered={opened !== null || viewing || creating} onScreen={studyId} onReview={review} />}
+        notices={<Notices notices={store.heard.notices} studies={studies} covered={opened !== null || viewing || creating || simulator !== null} onScreen={studyId} onReview={review} />}
       />
       <main class="workspace" aria-labelledby="study-title">
         <header class="workspace-head">
@@ -426,21 +431,8 @@ export function App() {
           />
         </section>
 
-        <section id="panel-sim" class="panel sim-panel" role="tabpanel" aria-labelledby="tab-sim" hidden={current !== "sim"}>
-          {simulator && (
-            <>
-              <div class="sim-head">
-                <p>
-                  <strong>Intersection Simulator 4.2</strong> · Don Mills & Eglinton, sample data
-                </p>
-                <a class="icon-link wide" href={simulator.src} target="_blank" rel="noopener">
-                  <LineIcon name="open" size={16} />
-                  New window
-                </a>
-              </div>
-              <iframe key={simulator.key} src={simulator.src} title="Intersection simulator" />
-            </>
-          )}
+        <section id="panel-demo" class="panel" role="tabpanel" aria-labelledby="tab-demo" hidden={current !== "demo"}>
+          <Demos onOpen={openDemo} />
         </section>
       </main>
       <Chat
@@ -450,12 +442,10 @@ export function App() {
         ping={{ to: session?.config ? (session.config.executive ?? null) : undefined, can: canDecide(session?.me ?? null) }}
         onPage={openPage}
         models={session?.config?.models}
-        onSimulator={() => {
-          setSimulator((now) => ({ src: "/simulator/#replay", key: (now?.key ?? 0) + 1 }));
-          setTab("sim");
-        }}
+        onSimulator={() => openDemo("simulator", "/simulator/#replay")}
       />
       <QuickLook opened={opened} contexts={store.contexts} onClose={closeQuickLook} />
+      <DemoWindow opened={simulator} onClose={closeDemo} />
       <NewStudy open={creating} taken={studies.map((s) => s.id)} visitor={isGuest(session?.me ?? null)} onClose={closeNewStudy} onOpened={openedStudy} />
       <Intro />
     </div>
