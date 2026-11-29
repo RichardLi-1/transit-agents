@@ -60,9 +60,9 @@ Gemini do a study's first pass instead of the replay:
 model calls or US$2 each, and a listening agent at US$10 a day and 20 runs an
 hour (see `agents/main.py` for the settings).
 
-Open http://127.0.0.1:4100/app/. The demo switches on open access, so this
-machine acts as a planner. Never use open access on a shared network. Chrome can
-install the display as an app, Transit Agents, from the address bar.
+Open http://127.0.0.1:4100. The demo switches on open access, so this machine
+acts as a planner. Never use open access on a shared network. Chrome can install
+the display as an app, Transit Agents, from the address bar.
 
 On studies with a trial, Space plays time; the speed button steps from real time
 to a week a second. Other studies show the present. Vehicles are live at the

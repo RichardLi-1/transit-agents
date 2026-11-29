@@ -134,7 +134,7 @@ describe("Slack", () => {
     await makeMedia(lead, "poster", SAMPLE.png, "A poster");
     await notifier.settled();
 
-    const link = "<https://transit.example/app/#lawrence|Open>";
+    const link = "<https://transit.example/#lawrence|Open>";
     assert.deepEqual(posted(), [
       `Needs your call. Lawrence &amp; Sunnybrook. ${link}`,
       `Answer ready. Lawrence &amp; Sunnybrook. ${link}`,
@@ -145,7 +145,7 @@ describe("Slack", () => {
     for (const { path, body } of slack.received) {
       assert.equal(path, SECRET_PATH);
       assert.equal(body.blocks[0]?.type, "section");
-      assert.match(body.blocks[0]?.text.text ?? "", /^\*.+\*\nLawrence &amp; Sunnybrook · <https:\/\/transit\.example\/app\/#lawrence\|Open the study>$/);
+      assert.match(body.blocks[0]?.text.text ?? "", /^\*.+\*\nLawrence &amp; Sunnybrook · <https:\/\/transit\.example\/#lawrence\|Open the study>$/);
     }
     // Nobody's words: not the agent's answer, the planner's question or reason.
     const all = JSON.stringify(slack.received);
@@ -174,7 +174,7 @@ describe("Slack", () => {
     await say(lead, { kind: "message", text: `Document ready: Lawrence brief. ${link}` });
     await say(lead, { kind: "run.finished" });
     await notifier.settled();
-    assert.deepEqual(posted(), ["Document ready: Lawrence brief. Lawrence &amp; Sunnybrook. <https://transit.example/app/#lawrence|Open>"]);
+    assert.deepEqual(posted(), ["Document ready: Lawrence brief. Lawrence &amp; Sunnybrook. <https://transit.example/#lawrence|Open>"]);
   });
 
   it("posts nothing from a visitor's sandbox, nor from the agents acting for them", async () => {
@@ -197,7 +197,7 @@ describe("Slack", () => {
     await ok(planner, "POST", "/v1/studies/lawrence/decisions", { outcome: "defer", reason: "Wait for the survey.", decidedBy: "Ana Planner" });
     await notifier.settled();
 
-    assert.deepEqual(posted(), ["Decided: Deferred, by Ana Planner. Lawrence &amp; Sunnybrook. <https://transit.example/app/#lawrence|Open>"]);
+    assert.deepEqual(posted(), ["Decided: Deferred, by Ana Planner. Lawrence &amp; Sunnybrook. <https://transit.example/#lawrence|Open>"]);
     assert.ok(!JSON.stringify(slack.received).includes(canary));
   });
 
@@ -207,7 +207,7 @@ describe("Slack", () => {
     await say(lead, { kind: "message", text: "Option A is longer.\n\nFor a planner to decide: which?\n\nExecutive decision required: which option to fund." });
     await say(lead, { kind: "run.finished" });
     await notifier.settled();
-    assert.deepEqual(posted(), ["Executive decision required. Lawrence &amp; Sunnybrook. <https://transit.example/app/#lawrence|Open>"]);
+    assert.deepEqual(posted(), ["Executive decision required. Lawrence &amp; Sunnybrook. <https://transit.example/#lawrence|Open>"]);
     assert.ok(!JSON.stringify(slack.received).includes("<@"));
     assert.ok(!JSON.stringify(slack.received).includes("which option to fund"));
   });
@@ -358,7 +358,7 @@ describe("pinging the executive", () => {
     assert.equal(sent.length, 1);
     assert.equal(
       sent[0]?.blocks[0]?.text.text,
-      "*Executive decision required*, for <@U0123ABCD>\nWhich alignment option to fund.\n_Option A runs 7.4 km to Sheppard (ibc p. 14)._\nOntario Line &amp; Don Mills · <https://transit.example/app/#ontario|Open the study>\nRaised by ana",
+      "*Executive decision required*, for <@U0123ABCD>\nWhich alignment option to fund.\n_Option A runs 7.4 km to Sheppard (ibc p. 14)._\nOntario Line &amp; Don Mills · <https://transit.example/#ontario|Open the study>\nRaised by ana",
     );
     const entry = env.service.log.get(env.service.log.head().seq);
     assert.equal(entry?.actor, "planner:ana");

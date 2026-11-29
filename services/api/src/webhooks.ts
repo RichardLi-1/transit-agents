@@ -112,7 +112,7 @@ export class Webhooks {
   }
 
   private link(entry: Entry) {
-    return this.publicUrl && entry.studyId ? `${this.publicUrl}/app/#${entry.studyId}` : undefined;
+    return this.publicUrl && entry.studyId ? `${this.publicUrl}/#${entry.studyId}` : undefined;
   }
 
   private async deliver(subscription: Subscription) {

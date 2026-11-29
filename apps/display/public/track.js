@@ -73,8 +73,6 @@
   var helpers = { withoutTracking: withoutTracking, source: source, assistant: assistant, device: device };
   globalThis.__track = helpers;
   if (typeof document === "undefined" || typeof window === "undefined") return;
-  // The landing is sending an old link on to the app (deeplink.js), which counts it.
-  if (globalThis.__leaving) return;
 
   // ─── In the page ───────────────────────────────────────────────────────────
 

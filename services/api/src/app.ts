@@ -1379,28 +1379,18 @@ export function createApp(options: AppOptions) {
 
   if (staticDir && existsSync(staticDir)) {
     const root = resolve(staticDir);
-    // The landing is the front page, at / and for any address that names nothing.
-    const front = join(root, "landing", "index.html");
     app.use("*", compress());
     app.get("*", (c) => {
-      const { pathname, search, searchParams } = new URL(c.req.url);
       let requested = "/";
       try {
-        requested = normalize(decodeURIComponent(pathname));
+        requested = normalize(decodeURIComponent(new URL(c.req.url).pathname));
       } catch {
         // An address that can't be decoded, such as /%zz, names no file.
       }
-      // A link on a resume opens the app itself. Each redirect keeps the query, and
-      // the browser keeps the #study.
-      if (requested === "/" && searchParams.get("utm_source") === "resume") return c.redirect(`/app/${search}`, 302);
-      // The landing was at /landing for a while.
-      if (requested === "/landing" || requested.startsWith("/landing/")) return c.redirect(`/${search}`, 302);
-      // The app has one address, so a sign-in comes back to the one Auth0 allows.
-      if (requested === "/app") return c.redirect(`/app/${search}`, 302);
-      // A folder that holds an index.html serves it, so /app and /spend are each a page.
+      // A folder that holds an index.html serves it, so / and /spend are each a page.
       const page = join(root, requested, "index.html");
       const candidate = existsSync(page) ? page : join(root, requested);
-      const file = candidate.startsWith(root) && existsSync(candidate) && extname(candidate) ? candidate : front;
+      const file = candidate.startsWith(root) && existsSync(candidate) && extname(candidate) ? candidate : join(root, "index.html");
       const hashed = file.includes(`${join(root, "assets")}`);
       const data = file.includes(`${join(root, "data")}`) || file.includes(`${join(root, "sources")}`);
       c.header("content-type", CONTENT_TYPES[extname(file)] ?? "application/octet-stream");
