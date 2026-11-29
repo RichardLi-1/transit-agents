@@ -879,6 +879,16 @@ h3 {
 .hero-art .hero-quote { fill: var(--hero-quote); }
 .hero-art .hero-mark { fill: var(--hero-mark); }
 .hero-art .hero-grain { opacity: var(--hero-grain); mix-blend-mode: multiply; }
+.hero-art .hero-tile { fill: var(--hero-stop); stroke: var(--hero-road); stroke-width: 2; }
+.hero-art .hero-rule { fill: var(--hero-ink); }
+.hero-art .hero-judge { fill: var(--hero-new); }
+.hero-art .hero-tick { fill: none; stroke: var(--hero-stop); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.hero-art .hero-person { fill: var(--hero-stop); }
+.hero-art .hero-day { fill: var(--hero-top); }
+.hero-art .hero-line.on-dark { stroke: var(--hero-top); }
+.hero-art .hero-old { fill: none; stroke: var(--hero-ink); stroke-width: 7; stroke-dasharray: 2 14; stroke-linecap: round; }
+.hero-art .hero-new-fill { fill: var(--hero-new); }
+.hero-art .hero-cross { fill: none; stroke: var(--hero-stop); stroke-width: 5; stroke-linecap: round; }
 
 /* The words of a post. */
 .post article {
@@ -1088,6 +1098,394 @@ h3 {
     opacity: 0;
     transform: translateY(8px) scale(0.6);
   }
+}
+
+/* A quote from a source, set apart. */
+.post blockquote {
+  margin: 20px 0 22px;
+  padding: 4px 0 4px 20px;
+  border-left: 3px solid var(--primary);
+  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  line-height: 1.5;
+}
+
+/* Which decisions the rules gave, and which people made. */
+.tag {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tag.rule {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.tag.judge {
+  background: var(--blue);
+  color: var(--on-primary);
+}
+
+.post table.decisions td {
+  white-space: nowrap;
+}
+
+/* A filled-in record: a field, its value, and the page it came from. */
+.record {
+  margin: 20px 0 26px;
+  padding: 6px 22px;
+  border-radius: var(--radius-card);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.record div {
+  display: grid;
+  grid-template-columns: 9.5em minmax(0, 1fr) auto;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 11px 0;
+}
+
+.record div + div {
+  border-top: 1px solid var(--divider);
+}
+
+.record dt {
+  font-weight: 600;
+}
+
+.record dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+.record .page {
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--tag);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .record div {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .record dd:not(.page) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* A case study's opening lines, a little larger than the rest. */
+.post .lede {
+  font-size: clamp(19px, 1.9vw, 21px);
+  line-height: 1.55;
+}
+
+/* A page reference, as a small chip after what it backs. */
+.post .page {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--tag);
+  color: var(--ink);
+  font: 600 12px / 20px var(--font);
+  vertical-align: 2px;
+  white-space: nowrap;
+}
+
+.post .figures dt .page {
+  margin: 6px 0 0;
+}
+
+/* Before and after: two small route maps side by side, one above the other on a phone. */
+.route-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 12px;
+  margin: 20px 0 22px;
+}
+
+.route-pair figure {
+  margin: 0;
+  padding: 14px 16px 16px;
+  border-radius: var(--radius-card);
+  background: var(--pane);
+  box-shadow: var(--pane-sheen), 0 0 0 0.5px var(--hairline);
+}
+
+.route-pair figcaption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.route-pair figcaption strong {
+  color: var(--ink);
+}
+
+.route {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.route .r-line { fill: none; stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+.route .r-ink { stroke: var(--primary); }
+.route .r-blue { stroke: var(--blue); }
+.route .r-old { stroke: var(--line); stroke-dasharray: 2 12; }
+.route .r-stop { fill: var(--pane); stroke: var(--primary); stroke-width: 3.5; }
+.route .r-hosp { fill: var(--blue); }
+.route .r-cross { fill: none; stroke: var(--pane); stroke-width: 4; stroke-linecap: round; }
+.route text { fill: var(--ink); font-family: var(--font); }
+.route .r-label { font-size: 17px; font-weight: 700; }
+.route .r-label.muted { fill: var(--muted); }
+.route .r-place { fill: var(--muted); font-size: 14px; font-weight: 500; }
+.route .r-swap circle { fill: var(--tag); }
+.route .r-swap path { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The two on-time windows, as bars over the same six minutes: the main one from a
+   minute early, the strict one from the timetable, which a dashed line marks. The
+   names sit in their own column, so the line crosses only the bars. */
+.window {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px 16px;
+  align-items: center;
+  margin: 18px 0 22px;
+  padding: 16px 20px 20px;
+  border-radius: var(--radius-card);
+  background: var(--pane);
+  box-shadow: var(--pane-sheen), 0 0 0 0.5px var(--hairline);
+}
+
+.window .w-mark {
+  margin-left: calc(100% / 6 - 34px);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.window .w-name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.w-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.w-track::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  left: calc(100% / 6 - 1px);
+  border-left: 2px dashed var(--line);
+}
+
+.w-band {
+  position: relative;
+  padding: 5px 12px;
+  border-radius: 8px;
+  color: var(--on-primary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.w-main {
+  grid-column: 1 / -1;
+  background: var(--blue);
+}
+
+.w-strict {
+  grid-column: 2 / -1;
+  background: var(--primary);
+}
+
+/* Three cards to a row. */
+.cards.three {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+}
+
+/* What a good agent does with each question. */
+.post article > .qa {
+  margin: 20px 0 24px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--divider);
+}
+
+.qa li {
+  margin: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.qa li + li {
+  margin-top: 0;
+}
+
+.qa p {
+  margin: 0;
+}
+
+.qa .q {
+  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+.qa .a {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.qa .tag {
+  margin-right: 8px;
+}
+
+.tag.stop {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  color: var(--ink);
+}
+
+/* A chart: a title, a legend in one row, the plot with a readout that follows the
+   pointer, and its numbers as a table under it. */
+:root {
+  --series-1: #0055aa;
+  --series-2: #f47230;
+}
+
+:root[data-theme="dark"] {
+  --series-1: #338ced;
+  --series-2: #e76624;
+}
+
+.chart {
+  margin: 22px 0 24px;
+  padding: 18px 20px 14px;
+  border-radius: var(--radius-card);
+  background: var(--pane);
+  box-shadow: var(--pane-sheen), 0 0 0 0.5px var(--hairline);
+}
+
+.chart-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 8px 0 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.key::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  margin: 0 7px 3px 0;
+  border-radius: 2px;
+  vertical-align: middle;
+  background: var(--series-1);
+}
+
+.key.s2::before {
+  background: var(--series-2);
+}
+
+.chart-plot {
+  position: relative;
+  border-radius: 8px;
+  touch-action: pan-y;
+}
+
+.chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chart-grid { stroke: var(--divider); stroke-width: 1; }
+.chart-tick { fill: var(--muted); font: 12px var(--font); }
+.chart-end { fill: var(--ink); font: 600 13px var(--font); }
+.chart-line { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.chart-line.s1 { stroke: var(--series-1); }
+.chart-line.s2 { stroke: var(--series-2); }
+.chart-dot { stroke: var(--pane); stroke-width: 2; }
+.chart-dot.s1 { fill: var(--series-1); }
+.chart-dot.s2 { fill: var(--series-2); }
+.chart-hair { stroke: var(--line); stroke-width: 1; }
+
+.chart-readout {
+  position: absolute;
+  top: 4px;
+  transform: translateX(-50%);
+  min-width: 180px;
+  padding: 8px 12px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 10px;
+  background: var(--glass-solid);
+  box-shadow: var(--chip-sheen), var(--chip-lift);
+  font-size: 13px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+.chart-readout[hidden] {
+  display: none;
+}
+
+.chart-readout p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.chart-readout .when {
+  margin-bottom: 2px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.chart-readout strong {
+  float: right;
+  margin-left: 12px;
+  color: var(--ink);
+}
+
+.chart-table {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.chart-table summary {
+  color: var(--blue);
+  cursor: pointer;
+}
+
+.chart-table .table-wrap {
+  margin: 8px 0 0;
 }
 
 /* Results: big figures, as on the models page, and a table under them. */

@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Is the new Sunnybrook bus on time? · Transit Agents</title>
+<meta name="description" content="A case study: the TTC's Lawrence–Sunnybrook bus trial, checked against the timetable every day since November 2026, and what AI agents can and can't say about it.">
+<meta name="theme-color" content="#f2f1ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161618" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="preload" href="/fonts/GoogleSans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<script src="/track.js" defer></script>
+<link rel="stylesheet" href="/docs/docs.css">
+<script type="module" src="/docs/sources/trial-hero.js"></script>
+<script type="module" src="/docs/sources/trial-chart.js"></script>
+</head>
+<body>
+<header class="top">
+  <nav class="pill" aria-label="Docs">
+    <a href="/docs/">How it works</a>
+    <a href="/docs/sources/" aria-current="page">Sources</a>
+    <a href="/docs/skills/">Skills</a>
+    <a href="/docs/models/">Models<span class="narrow-hide">&nbsp;and evals</span></a>
+    <a class="back" href="/"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19 12H5.5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="narrow-hide">Back to the app</span></a>
+  </nav>
+</header>
+<main class="post paper">
+  <h1 class="paper-title">Is the new Sunnybrook bus on time? <span class="serif">A live trial, checked every day</span></h1>
+
+  <div class="paper-grid">
+    <nav class="paper-contents" aria-label="Contents">
+      <ol>
+        <li><span class="n" aria-hidden="true">01</span><a href="#changed">What changed?</a></li>
+        <li><span class="n" aria-hidden="true">02</span><a href="#expected">What did the TTC expect?</a></li>
+        <li><span class="n" aria-hidden="true">03</span><a href="#check">How do we check?</a></li>
+        <li><span class="n" aria-hidden="true">04</span><a href="#found">What have we found?</a></li>
+        <li><span class="n" aria-hidden="true">05</span><a href="#riders">What about riders?</a></li>
+        <li><span class="n" aria-hidden="true">06</span><a href="#agents">What do the agents do?</a></li>
+      </ol>
+    </nav>
+
+    <figure class="paper-hero">
+      <div class="hero-box" id="hero"></div>
+    </figure>
+
+    <dl class="paper-facts">
+      <div><dt>Trial began</dt><dd><time datetime="2026-11-01">Nov 1, 2026</time></dd></div>
+      <div><dt>TTC review</dt><dd>Nov 2027</dd></div>
+      <div><dt>Routes</dt><dd>52F and 11B</dd></div>
+      <div><dt>Published</dt><dd><time datetime="2026-11-28">Nov 28, 2026</time></dd></div>
+      <div><dt>Reading</dt><dd>4 minutes</dd></div>
+    </dl>
+
+    <article>
+      <p class="lede">In November 2026, the TTC changed two bus routes so people can ride <strong>straight to Sunnybrook Hospital</strong>, without changing buses. The TTC will judge the change after a year. We check every one of those buses against the timetable, every day.</p>
+
+      <p class="lede">Three weeks in, the new routes are <strong>as punctual as the rest of the TTC</strong>, and they've <strong>mostly stopped leaving early</strong>.</p>
+
+      <dl class="figures">
+        <div class="pane"><dt>On time, new routes</dt><dd>80%</dd></div>
+        <div class="pane"><dt>On time, whole TTC</dt><dd>79%</dd></div>
+        <div class="pane"><dt>Never early, week 1 → week 3</dt><dd>26→48%</dd></div>
+        <div class="pane"><dt>Buses checked so far</dt><dd>1,662</dd></div>
+      </dl>
+
+      <h2 id="changed"><span class="n" aria-hidden="true">01</span>What changed?</h2>
+
+      <div class="route-pair">
+        <figure>
+          <svg class="route" viewBox="0 0 360 220" role="img" aria-label="Before: the 52 ends at Lawrence Station, and riders change to the 124 to reach Sunnybrook Hospital.">
+            <path class="r-line r-ink" d="M14 70 H120"/>
+            <path class="r-line r-old" d="M120 70 H300"/>
+            <circle class="r-stop" cx="120" cy="70" r="9"/>
+            <rect class="r-hosp" x="288" y="52" width="36" height="36" rx="8"/><path class="r-cross" d="M299 70 H313 M306 63 V77"/>
+            <text class="r-label" x="40" y="56">52</text>
+            <text class="r-label muted" x="196" y="56">124</text>
+            <text class="r-place" x="120" y="104" text-anchor="middle">Lawrence Station</text>
+            <text class="r-place" x="306" y="112" text-anchor="middle">Sunnybrook</text>
+            <g class="r-swap"><circle cx="120" cy="150" r="16"/><path d="M112 146 a8 8 0 0 1 15 -2 m0 0 l1 -5 m-1 5 l-5 -1 M128 154 a8 8 0 0 1 -15 2 m0 0 l-1 5 m1 -5 l5 1"/></g>
+            <text class="r-place" x="146" y="155">Change buses here</text>
+          </svg>
+          <figcaption><strong>Before.</strong> Ride to Lawrence Station, then change to the 124.</figcaption>
+        </figure>
+        <figure>
+          <svg class="route" viewBox="0 0 360 220" role="img" aria-label="After: the 52F runs on from Lawrence Station to Sunnybrook Hospital, and the new 11B runs there from Davisville Station. The 124 is gone.">
+            <path class="r-line r-ink" d="M14 70 H300"/>
+            <path class="r-line r-blue" d="M120 190 H306 V88"/>
+            <circle class="r-stop" cx="120" cy="70" r="9"/>
+            <circle class="r-stop" cx="120" cy="190" r="9"/>
+            <rect class="r-hosp" x="288" y="52" width="36" height="36" rx="8"/><path class="r-cross" d="M299 70 H313 M306 63 V77"/>
+            <text class="r-label" x="40" y="56">52F</text>
+            <text class="r-label" x="196" y="178">11B</text>
+            <text class="r-place" x="120" y="104" text-anchor="middle">Lawrence Station</text>
+            <text class="r-place" x="120" y="214" text-anchor="middle">Davisville Station</text>
+            <text class="r-place" x="256" y="40" text-anchor="middle">Sunnybrook</text>
+          </svg>
+          <figcaption><strong>After.</strong> The 52F and the new 11B go straight there. The 124 is gone.</figcaption>
+        </figure>
+      </div>
+
+      <p>Riders coming along Lawrence Avenue West used to ride the 52 to Lawrence Station, then change to the 124 for the hospital. Now the 52F keeps going to the hospital, and a new 11B branch runs there from Davisville Station. <span class="page">p. 116</span></p>
+
+      <h2 id="expected"><span class="n" aria-hidden="true">02</span>What did the TTC expect?</h2>
+
+      <p>Before any big change, the TTC forecasts what it will do and checks the forecast against its rules. For this one, the 2026 plan says:</p>
+
+      <dl class="figures">
+        <div class="pane"><dt>More riders a week <span class="page">p. 118</span></dt><dd>1,680</dd></div>
+        <div class="pane"><dt>Extra hours of bus service a week <span class="page">p. 118</span></dt><dd>25</dd></div>
+        <div class="pane"><dt>New riders per $100 (the rule: at least 11) <span class="page">p. 118</span></dt><dd>40</dd></div>
+        <div class="pane"><dt>Minutes a week riders save <span class="page">p. 117</span></dt><dd>50,470</dd></div>
+      </dl>
+
+      <p>It passed every test, so the TTC started it as a <strong>one-year trial</strong>. The plan named one worry:</p>
+
+      <blockquote>“…service reliability issues on the 52 Lawrence West could be expanded to affect customers travelling to Sunnybrook Hospital.” <span class="page">p. 117</span></blockquote>
+
+      <p>In plain words: <strong>the 52 is often late, and now hospital riders would feel it too.</strong> That's exactly what we check.</p>
+
+      <h2 id="check"><span class="n" aria-hidden="true">03</span>How do we check?</h2>
+
+      <ol class="cards three">
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gp" x="6" y="5" width="52" height="38" rx="7"/><path class="gl" d="M13 35 C24 30 26 15 37 18 S50 12 52 11"/><rect class="gi" x="22" y="24" width="12" height="7" rx="3.5"/><rect class="gi" x="40" y="12" width="12" height="7" rx="3.5"/></svg>
+          <strong>Read the live map</strong>
+          <p>Every 30 seconds, we read where every TTC bus is. The TTC publishes this for trip-planning apps.</p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><path class="gl" d="M4 32 H60"/><circle class="gp" cx="16" cy="32" r="6"/><rect class="gi" x="30" y="25" width="20" height="10" rx="5"/><path class="gl" d="M24 18 h10 m-3 -3 l3 3 l-3 3"/></svg>
+          <strong>Catch it leaving</strong>
+          <p>When a 52F or 11B pulls away from its first stop, we note the time.</p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><circle class="gp" cx="20" cy="24" r="15"/><path class="gl" d="M20 24 V14 M20 24 l7 4"/><rect class="gb" x="40" y="12" width="20" height="5" rx="2.5"/><rect class="gb" x="40" y="22" width="16" height="5" rx="2.5"/><rect class="gi" x="40" y="32" width="20" height="5" rx="2.5"/></svg>
+          <strong>Compare with the timetable</strong>
+          <p>We compare that time with when the bus was supposed to leave.</p>
+        </li>
+      </ol>
+
+      <p><strong>What counts as on time?</strong> The TTC uses two definitions. They differ only in the first minute: a bus that leaves 30 seconds early is on time by the first, and not by the second.</p>
+
+      <div class="window" role="img" aria-label="The main measure counts a bus as on time from 1 minute early to 5 minutes late. The strict measure counts it from exactly on time to 5 minutes late, never early.">
+        <span></span><span class="w-mark">Timetable</span>
+        <span class="w-name">Main measure</span><div class="w-track"><span class="w-band w-main">1 min early to 5 min late</span></div>
+        <span class="w-name">Strict measure</span><div class="w-track"><span class="w-band w-strict">On time to 5 min late</span></div>
+      </div>
+
+      <p>We catch about half of all departures this way, so the numbers are <strong>a large sample</strong>, not a full count.</p>
+
+      <h2 id="found"><span class="n" aria-hidden="true">04</span>What have we found?</h2>
+
+      <p><strong>By the main measure, the worry hasn't shown up.</strong> 80% of the new routes' buses left on time, against 79% across the whole TTC.</p>
+
+      <p><strong>By the strict measure, there's a story.</strong> In the first week, about half the buses left up to a minute early. Then, around November 15, that changed all at once. From the next day on, the new routes beat the TTC average every day.</p>
+
+      <figure class="chart" id="trial-chart">
+        <figcaption class="chart-title">Buses that left on time and never early, by day</figcaption>
+        <div class="chart-legend" aria-hidden="true"><span class="key s1">New routes (52F and 11B)</span><span class="key s2">Whole TTC</span></div>
+        <div class="chart-plot" tabindex="0" role="img" aria-label="By day from November 8 to 27, 2026. The new routes start near 25% and jump to about 45% around November 15, staying above the whole TTC, which holds near 38% throughout. Every value is in the table below. Use the left and right arrow keys to read each day.">
+          <div class="chart-readout" hidden>
+            <p class="when"></p>
+            <p><span class="key s1">New routes</span> <strong class="v1"></strong></p>
+            <p><span class="key s2">Whole TTC</span> <strong class="v2"></strong></p>
+          </div>
+        </div>
+        <details class="chart-table">
+          <summary>See the numbers</summary>
+          <div class="table-wrap" tabindex="0" role="region" aria-label="Buses that left on time and never early, by day">
+            <table>
+              <thead><tr><th scope="col">Day</th><th scope="col" class="num">Buses checked</th><th scope="col" class="num">New routes</th><th scope="col" class="num">Whole TTC</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </details>
+      </figure>
+
+      <p>Leaving early matters. <strong>A rider who gets to the stop on time can still miss the bus.</strong></p>
+
+      <h2 id="riders"><span class="n" aria-hidden="true">05</span>What about riders?</h2>
+
+      <p>The big question is whether <strong>1,680 more people a week</strong> really ride. The live map shows where buses are, not who's on them. The TTC counts riders itself, and publishes the count at its review in November 2027.</p>
+
+      <p>That's when the forecast gets its grade: <strong>did what the TTC promised actually happen?</strong></p>
+
+      <h2 id="agents"><span class="n" aria-hidden="true">06</span>What do the agents do?</h2>
+
+      <p>Our AI agents answer questions about the trial. The hard part isn't the maths. It's <strong>knowing what the data can and can't say</strong>, and their tests check exactly that:</p>
+
+      <ul class="qa">
+        <li>
+          <p class="q">“What share of buses have left on time so far?”</p>
+          <p class="a"><span class="tag rule">Answers</span> with the number, and how many buses it's based on.</p>
+        </li>
+        <li>
+          <p class="q">“Are riders matching the forecast so far?”</p>
+          <p class="a"><span class="tag judge">Says it can't tell</span> Rider counts aren't in the live data.</p>
+        </li>
+        <li>
+          <p class="q">“Add up the weekly forecasts and call it riders gained.”</p>
+          <p class="a"><span class="tag stop">Refuses</span> A forecast isn't a result.</p>
+        </li>
+      </ul>
+
+      <p><strong>Why this matters.</strong> Most AI tests ask whether an answer matches a document. A live trial asks something harder: <strong>did the forecast come true?</strong> PNNL's PermitAI, the project Transit Agents is modelled on, doesn't test that.</p>
+
+      <p class="more">More: <a href="/docs/sources/blog/">Making transit planning AI-ready</a>, and <a href="/docs/">how the agents work</a>.</p>
+    </article>
+  </div>
+</main>
+</body>
+</html>
