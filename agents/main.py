@@ -3,6 +3,8 @@
     python agents/main.py [listen]                          answer each message a planner or a visitor sends from the display's chat
     python agents/main.py run "task" --study ID [--title T]  run one task on a study, opening it if it's new
     python agents/main.py eval [args]                        run the eval set, with agents/evals.py
+    python agents/main.py evolve SKILL [--dry-run]           propose a better version of a skill and put it forward, with agents/evolve.py
+    python agents/main.py evaluate-candidate SKILL HASH      as the evaluator, run its gate and the test split and post the scores, with agents/evaluate.py
 
 Settings come from the environment, or agents/.env: GEMINI_API_KEY, TRANSIT_URL,
 TRANSIT_TOKEN_AGENT (or DATA_DIR, the demo's data folder, for the demo's token),
@@ -11,7 +13,8 @@ MAX_RUN_USD (for a run: the lead and its specialists; default 60 calls and US$2)
 MAX_DAILY_USD, MAX_RUNS_PER_HOUR and MAX_RUN_MINUTES (while it listens; default US$10
 a UTC day, 20 runs an hour and 10 minutes a run), SPECIALIST_CONCURRENCY, RUNS_AT_ONCE
 (visitors' runs the listener answers at once), GUEST_RUN_CALLS (MAX_RUN_CALLS for a
-visitor's run) and MODEL_PRICES (see agents/prices.py).
+visitor's run), INTAKE_STUDIES and INTAKE_RUN_CALLS (triaging new context unasked; see
+agents/intake.py) and MODEL_PRICES (see agents/prices.py).
 """
 
 import argparse
@@ -52,6 +55,7 @@ from core import (
     spent_today,
 )
 from citations import citations, pages_in
+from intake import arrived, chosen, triage_task
 from lead import run_lead
 
 POLL_SECONDS = 3
@@ -131,11 +135,15 @@ def chat_message(entry: dict[str, Any]) -> tuple[str, str] | None:
 def with_history(question: str, earlier: Sequence[tuple[str, str]], asker: str = "planner") -> list[str]:
     """A run's task: the study's earlier chat, marked as such, then the question, a
     planner's or a visitor's."""
-    line = f"A {asker} asks: {question}"
+    return [*chat_so_far(earlier), f"A {asker} asks: {question}"]
+
+
+def chat_so_far(earlier: Sequence[tuple[str, str]]) -> list[str]:
+    """The study's earlier chat, marked as such, for a run's task, or nothing."""
     if not earlier:
-        return [line]
+        return []
     lines = "\n".join(f"{NAMES.get(who, 'Agent')}: {clip(text, HISTORY_CHARS)}" for who, text in earlier)
-    return [f"Earlier in this study's chat, oldest first, for context:\n<chat>\n{lines}\n</chat>", line]
+    return [f"Earlier in this study's chat, oldest first, for context:\n<chat>\n{lines}\n</chat>"]
 
 
 def asked(entry: dict[str, Any]) -> tuple[str, str | None] | None:
@@ -254,6 +262,9 @@ class Listener:
     Each run gets the study's last few chat messages before the question, as the person
     asking sees the chat, so a follow-up makes sense. It keeps its place in the log,
     and the chat, so it can carry on in a new session.
+
+    When a planner or an agency system adds a source, it triages it unasked, in the
+    newest open studies (intake.py).
     """
 
     def __init__(
@@ -326,9 +337,12 @@ class Listener:
             self.read_back = True
         while True:
             entries = await call(session, "read_log", {"after": self.after, "limit": PAGE})
+            sources = []
             for entry in entries:
                 self.after = entry["seq"]
                 self._hear(entry)
+                if (source := arrived(entry)) is not None:
+                    sources.append(source)
                 if (question := asked(entry)) is None:
                     continue
                 text, audience = question
@@ -338,8 +352,40 @@ class Listener:
                 task = asyncio.create_task(self.reply(study, entry["seq"], text, audience, model if isinstance(model, str) else None))
                 self.runs.add(task)
                 task.add_done_callback(self.runs.discard)
+            if sources and config().intake_studies:
+                task = asyncio.create_task(self.intake(sources))
+                self.runs.add(task)
+                task.add_done_callback(self.runs.discard)
             if len(entries) < PAGE:
                 await asyncio.sleep(self.poll_seconds)
+
+    async def intake(self, sources: list[dict[str, Any]]) -> None:
+        """Triage new sources in the newest open studies, unasked, one run a study, each
+        in planners' turn, so a planner's question waits for one run at most, and within
+        the listener's limits (intake.py)."""
+        names = ", ".join(source["id"] for source in sources)
+        try:
+            async with open_session(self.url, self.token) as session:
+                for study in chosen(await call(session, "list_studies"), config().intake_studies):
+                    async with self._turn(None):
+                        if (reason := self._held_back()) is not None:
+                            print(f"New context {names}: not triaged in {study}. {reason}", file=sys.stderr, flush=True)
+                            return
+                        self.started.append(time.monotonic())
+                        print(f"{study}: triaging new context {names}", flush=True)
+                        task = triage_task(sources, chat_so_far(self._history(study, None, sys.maxsize)))
+                        settings = config()
+                        said = await answer(
+                            session,
+                            self.client,
+                            study,
+                            task,
+                            seconds=settings.max_run_minutes * MINUTE,
+                            max_run_calls=settings.intake_run_calls,
+                        )
+                    print(f"  {clip(said, 300)}", flush=True)
+        except Exception as error:  # it's in the chat; keep listening
+            print(f"  Triaging new context {names} failed: {error}", file=sys.stderr, flush=True)
 
     async def reply(self, study: str, seq: int, text: str, audience: str | None, model: str | None = None) -> None:
         """Answer one message, after that person's earlier ones, once a run may start. One
@@ -544,12 +590,35 @@ async def until_stopped(work: Awaitable[T]) -> T:
         loop.remove_signal_handler(signal.SIGTERM)
 
 
+# What only the evaluator holds: the private test split's folder, which the eval runner
+# reads too, and the evaluator's token. Every other command runs agents, or the evolver,
+# and drops them from its environment before anything else, whatever the shell or
+# agents/.env set.
+EVALUATOR_ONLY = ("EVAL_PRIVATE_DIR", "TRANSIT_TOKEN_EVALUATOR")
+
+
+def drop_evaluator_only(command: str) -> None:
+    kept = {"evaluate-candidate": EVALUATOR_ONLY, "eval": ("EVAL_PRIVATE_DIR",)}.get(command, ())
+    for name in EVALUATOR_ONLY:
+        if name not in kept:
+            os.environ.pop(name, None)
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
+    drop_evaluator_only(argv[0] if argv else "")
     if argv[:1] == ["eval"]:
         import evals
 
         return evals.main(argv[1:]) or 0
+    if argv[:1] == ["evolve"]:
+        import evolve
+
+        return evolve.main(argv[1:])
+    if argv[:1] == ["evaluate-candidate"]:
+        import evaluate
+
+        return evaluate.main(argv[1:])
 
     parser = argparse.ArgumentParser(prog="python agents/main.py", description="Run the lead agent.")
     commands = parser.add_subparsers(dest="command")
@@ -559,6 +628,12 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--study", required=True, help="the study's id; it's opened if it's new")
     one.add_argument("--title", help="a new study's title (default: its id)")
     commands.add_parser("eval", help="run the eval set: python agents/main.py eval [args]")
+    commands.add_parser("evolve", help="propose a better skill, for the evaluator to score: python agents/main.py evolve SKILL [--dry-run]")
+    commands.add_parser(
+        "evaluate-candidate",
+        help="as the evaluator, run a candidate's gate and test split and post its scores: "
+        "python agents/main.py evaluate-candidate SKILL HASH [--runs 3] [--dry-run]",
+    )
     args = parser.parse_args(argv)
 
     try:

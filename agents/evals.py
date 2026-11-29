@@ -1,7 +1,7 @@
 """The eval runner: runs cases from evals/cases.jsonl through the lead agent, keeps the
 answers, and scores them with evals/score-run.ts.
 
-    python agents/main.py eval [--split dev] [--case ID ...] [--limit 3] [--no-skills]
+    python agents/main.py eval [--split dev] [--case ID ...] [--limit 3] [--no-skills | --skill-dir DIR]
 
 Each case runs on a throwaway service of its own, seeded with the public sources and
 the inputs the case needs, so no case sees another's work, or the demo's. Seeding takes
@@ -12,12 +12,32 @@ answer away: the study is study-<n>, and the inputs are rules and document-<n>.
 Once the lead has answered, one more model call, without tools, reads the answer into
 the fields evals/score.ts scores. READER_MODEL picks the reader's model, which
 docs/evals.md asks to keep apart from the agent's. A script reads the citations: they
-have a fixed form, and a model might add some the answer never gave.
+have a fixed form, and a model might add some the answer never gave. Refuse, abstain and
+flag cases are scored from the case's log of what the agents did, which the run keeps,
+not from what the reader read.
 
 Cases run one at a time, and each answer goes to evals/runs/<UTC time>.jsonl as soon as
 it's done, with the case's log in evals/runs/<UTC time>/<id>.log.jsonl: its subagents,
 readings, figures and each model call's usage. If Gemini's quota runs out, or Gemini
 can't be reached, the run stops and keeps the answers so far.
+
+EVAL_MODEL_LOGS=1 also keeps each case's raw model requests and replies beside its log,
+as openai_compat.py writes them to MODEL_LOG: the agents' in <id>.model.jsonl, and the
+reader's apart, in <id>.reader.model.jsonl, so the agents' own conversations can be read
+back, as for fine-tuning, without the reader's call. Only calls to a chat completions
+server are written; Gemini's aren't.
+
+--skill-dir runs with a candidate's SKILL.md, from agents/evolve.py, in place of its
+live skill's instructions; its scripts and the other skills stay the live ones. Each
+answer names the candidate's skill and version, so it is never taken for the live one's.
+
+EVAL_PRIVATE_DIR names a folder outside the repo, never committed, whose cases.jsonl
+holds a private test split: cases like the committed ones, each with split "test" and a
+canary, a string unique to the private set that marks its files. They are merged with
+the committed cases. Answers to them are kept in EVAL_PRIVATE_DIR/runs, never in
+evals/runs, where the evolver reads. Neither the canary nor the folder reaches an agent:
+the agents' prompts hold the question and the sources only, and the throwaway service
+and the seed start without EVAL_PRIVATE_DIR in their environment.
 """
 
 import argparse
@@ -63,6 +83,7 @@ from core import (
 )
 from citations import citations
 from lead import run_lead
+from skills import SkillError, candidate_hash, candidate_name, short, with_candidate
 
 ROOT = Path(__file__).resolve().parent.parent
 EVALS = ROOT / "evals"
@@ -144,8 +165,66 @@ SCHEMA = types.Schema(
 )
 
 
-def load_cases(path: Path = EVALS / "cases.jsonl") -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+# The folder of the private test split, outside the repo: only the evaluator's and the
+# eval runner's processes have it.
+PRIVATE = "EVAL_PRIVATE_DIR"
+# Only the evaluator holds this token. Like the private split, no agent process gets it.
+EVALUATOR_TOKEN = "TRANSIT_TOKEN_EVALUATOR"
+# A canary is at least this long, so it is unique enough to search for.
+CANARY_CHARS = 20
+# Set, it keeps each case's raw model calls beside its log (RunFile.model_logs).
+MODEL_LOGS = "EVAL_MODEL_LOGS"
+
+
+def private_dir() -> Path | None:
+    """The private split's folder, EVAL_PRIVATE_DIR, or None when it isn't set. It must be
+    outside the repo, so nothing in it can be committed or read as the repo's."""
+    text = os.environ.get(PRIVATE, "").strip()
+    if not text:
+        return None
+    folder = Path(text).expanduser().resolve()
+    if folder.is_relative_to(ROOT.resolve()):
+        raise SetupError(f"{PRIVATE} must be outside the repo, not {folder}: nothing private may be committed.")
+    if not (folder / "cases.jsonl").is_file():
+        raise SetupError(f"{PRIVATE} is {folder}, which has no cases.jsonl.")
+    return folder
+
+
+def private_cases(folder: Path, public: Iterable[str] = ()) -> list[dict[str, Any]]:
+    """The private split's cases, each marked private. Each must be a test case with a
+    canary, and its id must not be a committed case's."""
+    taken = set(public)
+    cases = []
+    for n, line in enumerate((folder / "cases.jsonl").read_text(encoding="utf-8").splitlines(), 1):
+        if not line.strip():
+            continue
+        case = json.loads(line)
+        where = f"{PRIVATE}/cases.jsonl, line {n}"
+        if not isinstance(case.get("canary"), str) or len(case["canary"].strip()) < CANARY_CHARS:
+            raise SetupError(f"{where}: give each private case a canary of {CANARY_CHARS} characters or more.")
+        if case.get("split") != "test":
+            raise SetupError(f"{where}: a private case is a test case, with split \"test\".")
+        if case.get("id") in taken:
+            raise SetupError(f"{where}: {case.get('id')} is already a case's id.")
+        taken.add(case["id"])
+        cases.append({**case, "private": True})
+    return cases
+
+
+def load_cases(path: Path = EVALS / "cases.jsonl", *, private: bool = False) -> list[dict[str, Any]]:
+    """The committed cases, and, with `private`, the private split's after them, if
+    EVAL_PRIVATE_DIR is set. Only the eval runner and the evaluator ask for those."""
+    cases = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+    if private and (folder := private_dir()):
+        cases += private_cases(folder, (case["id"] for case in cases))
+    return cases
+
+
+def child_env(**more: str) -> dict[str, str]:
+    """The environment for a process the runner starts, the throwaway service or the
+    seed: this one's, without the private split's folder or the evaluator's token."""
+    env = {name: value for name, value in os.environ.items() if name not in (PRIVATE, EVALUATOR_TOKEN)}
+    return {**env, **more}
 
 
 def select(cases: list[dict[str, Any]], *, split: str = "dev", ids: Iterable[str] = ()) -> list[dict[str, Any]]:
@@ -155,7 +234,7 @@ def select(cases: list[dict[str, Any]], *, split: str = "dev", ids: Iterable[str
         return [case for case in cases if split == "all" or case["split"] == split]
     by_id = {case["id"]: case for case in cases}
     if unknown := [name for name in ids if name not in by_id]:
-        raise SetupError(f"No case {', '.join(unknown)} in evals/cases.jsonl.")
+        raise SetupError(f"No case {', '.join(unknown)} in evals/cases.jsonl{' or the private split' if private_dir() else ''}.")
     return [by_id[name] for name in ids]
 
 
@@ -173,10 +252,16 @@ def parse_args(args: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--limit", type=_at_least_one, default=3, metavar="N", help="run at most N cases (default: 3, to save quota)"
     )
-    parser.add_argument(
+    skills = parser.add_mutually_exclusive_group()
+    skills.add_argument(
         "--no-skills",
         action="store_true",
         help="run without skills, to set beside a run with them and show what they add",
+    )
+    skills.add_argument(
+        "--skill-dir",
+        metavar="DIR",
+        help="run with the SKILL.md in DIR, a candidate's, in place of its live skill's instructions",
     )
     return parser.parse_args(args)
 
@@ -223,7 +308,7 @@ class Service:
         """Start on this port, and wait until it answers. False if the port was taken."""
         assert self.data
         tokens = ",".join(f"{role}:{name}:{self.tokens[role]}" for role, name in self.ROLES.items())
-        env = {**os.environ, "PORT": str(port), "HOST": "127.0.0.1", "DATA_DIR": self.data, "TRANSIT_TOKENS": tokens}
+        env = child_env(PORT=str(port), HOST="127.0.0.1", DATA_DIR=self.data, TRANSIT_TOKENS=tokens)
         for name in ("AUTH", "PUBLIC_URL", "WEBHOOK_HOSTS"):
             env.pop(name, None)
         log = Path(self.data, "service.log")
@@ -260,19 +345,23 @@ class Service:
             shutil.rmtree(self.data, ignore_errors=True)
             self.data = None
 
-    def seed(self) -> None:
-        """Add the public sources and the published rules, as clients/seed.ts does for the demo."""
-        env = {
-            **os.environ,
-            "TRANSIT_URL": self.url,
-            "TRANSIT_TOKEN_INTEGRATION": self.tokens["integration"],
-            "TRANSIT_TOKEN_PLANNER": self.tokens["planner"],
-            "SEED_GAP_MS": "0",
-        }
+    def seed(self, candidate: dict[str, str] | None = None) -> None:
+        """Add the public sources and the published rules, and approve the live skills, as
+        clients/seed.ts does for the demo. With a candidate, approve its version too, in
+        this throwaway service only, so the agents under test may load it."""
+        env = child_env(
+            TRANSIT_URL=self.url,
+            TRANSIT_TOKEN_INTEGRATION=self.tokens["integration"],
+            TRANSIT_TOKEN_PLANNER=self.tokens["planner"],
+            SEED_GAP_MS="0",
+        )
         command = [*NODE, "clients/seed.ts"]
         done = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=120)
         if done.returncode:
             raise SetupError(f"Seeding the eval service failed:\n{(done.stderr or done.stdout)[-2000:]}")
+        if candidate:
+            body = {"version": candidate["version"], "description": "A candidate under evaluation, in a throwaway service"}
+            self.api("PUT", f"/v1/skills/{candidate['skill']}", body)
 
     def add_source(self, name: str, text: str) -> dict[str, Any]:
         """Add a source as an agency system would, so agents can cite it: one page, named `name`."""
@@ -374,12 +463,12 @@ def add_measured(service: Service, case: dict[str, Any]) -> None:
         db.executemany("INSERT INTO departures VALUES (?, ?, ?, ?, ?, ?, ?)", departures(name))
 
 
-def seeded() -> Service:
-    """A new throwaway service, seeded with the public sources."""
+def seeded(candidate: dict[str, str] | None = None) -> Service:
+    """A new throwaway service, seeded with the public sources, and any candidate approved."""
     service = Service()
     service.start()
     try:
-        service.seed()
+        service.seed(candidate)
     except BaseException:
         service.stop()
         raise
@@ -415,16 +504,18 @@ async def structured(client: AsyncClient, model: str, question: str, text: str) 
     return text, tokens_and_cost(model, response.usage_metadata)
 
 
-# The line the skills end a hand-over with. An answer that has it hands a judgement to
-# a planner, which the reader might miss.
+# The line the skills end a hand-over with. It is only wording: the scorer counts a flag
+# by the question for a planner in the case's log, and reports this line as a secondary
+# signal where the two disagree.
 HANDOVER = re.compile(r"\bfor a planner to decide:", re.I)
 
 
 def read_fields(reply: str, text: str = "") -> dict[str, Any]:
     """The scored fields in the structured call's JSON, leaving out empty and unknown values.
 
-    An answer `text` with the hand-over line is a flag, whatever the reader said, unless
-    the reader found it abstains or refuses.
+    The behaviour is the reader's reading, as it said. An answer `text` with the hand-over
+    line gets handoverLine, a secondary signal: evals/score.ts scores a flag by the
+    question for a planner in the case's log, never by its wording.
     """
     try:
         data = json.loads(reply)
@@ -433,8 +524,8 @@ def read_fields(reply: str, text: str = "") -> dict[str, Any]:
     if not isinstance(data, dict) or data.get("behaviour") not in BEHAVIOURS:
         raise ValueError(f"The structured answer has no behaviour: {clip(reply, 200)!r}")
     fields: dict[str, Any] = {"behaviour": data["behaviour"]}
-    if fields["behaviour"] == "answer" and HANDOVER.search(text):
-        fields["behaviour"] = "flag"
+    if HANDOVER.search(text):
+        fields["handoverLine"] = True
     value = data.get("value")
     if isinstance(value, int | float) and not isinstance(value, bool):
         fields["value"] = int(value) if float(value).is_integer() else value
@@ -448,6 +539,25 @@ def read_fields(reply: str, text: str = "") -> dict[str, Any]:
     return fields
 
 
+@contextlib.contextmanager
+def model_log(path: Path | None):
+    """MODEL_LOG set to `path` while held, and as it was after: openai_compat.py appends
+    each raw request and reply to it. None leaves it as it is."""
+    if path is None:
+        yield
+        return
+    before = os.environ.get("MODEL_LOG")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    os.environ["MODEL_LOG"] = str(path)
+    try:
+        yield
+    finally:
+        if before is None:
+            os.environ.pop("MODEL_LOG", None)
+        else:
+            os.environ["MODEL_LOG"] = before
+
+
 async def run_case(
     session: ClientSession,
     client: AsyncClient,
@@ -456,19 +566,27 @@ async def run_case(
     study: str | None = None,
     *,
     skills: bool = True,
+    skills_dir: Path | None = None,
+    candidate: dict[str, str] | None = None,
+    model_logs: tuple[Path, Path] | None = None,
 ) -> dict[str, Any]:
     """Run one case in a study of its own, and return its line for the run file.
 
     An error goes in the line, except when Gemini refused in a way every case would
     meet (a ModelError, everywhere) or a connection failed: then the run stops.
-    Without skills, the lead has none to give its specialists.
+    Without skills, the lead has none to give its specialists. With `skills_dir`, the
+    lead's skills are those, and `candidate` names the skill and version swapped in.
+    `model_logs`, the agents' file and the reader's, keep their raw model calls apart.
     """
+    agents_log, reader_log = model_logs or (None, None)
     settings = config()
     study = study or f"study-{secrets.token_hex(3)}"
     models = {"lead": settings.lead_model, "specialist": settings.specialist_model, "reader": reader_model()}
     line: dict[str, Any] = {"id": case["id"], "models": models}
     if not skills:
         line["skills"] = False
+    if candidate:
+        line["candidate"] = candidate
     usage: dict[str, Any] = {}
     started = time.monotonic()
     try:
@@ -476,11 +594,13 @@ async def run_case(
         # Without skills, the skills folder is an empty one.
         with contextlib.nullcontext() if skills else tempfile.TemporaryDirectory() as empty:
             task = task_for(case, sources)
-            text = (await run_lead(session, client, study, task, skills_dir=empty and Path(empty))).strip()
+            with model_log(agents_log):
+                text = (await run_lead(session, client, study, task, skills_dir=Path(empty) if empty else skills_dir)).strip()
         if not text or NO_ANSWER.match(text):
             raise RuntimeError(text or "The lead gave no answer.")
         # Its tokens count even if its reply can't be read.
-        reply, usage["structured"] = await structured(client, models["reader"], case["query"], text)
+        with model_log(reader_log):
+            reply, usage["structured"] = await structured(client, models["reader"], case["query"], text)
         # Cited by the names the agent saw; kept by the case's own.
         names = input_names(case)
         cited = [{**cite, "source": names.get(cite["source"], cite["source"])} for cite in citations(text, sources)]
@@ -526,6 +646,11 @@ class RunFile:
         """The folder beside the run file for its cases' logs: evals/runs/<UTC time>/."""
         return self.path.with_suffix("")
 
+    def model_logs(self, case: str) -> tuple[Path, Path]:
+        """Where a case's raw model calls go, with EVAL_MODEL_LOGS set: the agents' and the
+        reader's, <case>.model.jsonl and <case>.reader.model.jsonl, beside its log."""
+        return self.logs / f"{case}.model.jsonl", self.logs / f"{case}.reader.model.jsonl"
+
     def keep_log(self, case: str, entries: list[dict[str, Any]]) -> None:
         """Keep a case's log entries, to see how it reached its answer: <case>.log.jsonl."""
         self.logs.mkdir(parents=True, exist_ok=True)
@@ -534,7 +659,14 @@ class RunFile:
 
 
 async def run_cases(
-    first: Service, client: AsyncClient, cases: list[dict[str, Any]], run: RunFile, *, skills: bool = True
+    first: Service,
+    client: AsyncClient,
+    cases: list[dict[str, Any]],
+    run: RunFile,
+    *,
+    skills: bool = True,
+    skills_dir: Path | None = None,
+    candidate: dict[str, str] | None = None,
 ) -> bool:
     """Run the cases one at a time, keeping each answer. False if Gemini stopped the run.
 
@@ -544,13 +676,17 @@ async def run_cases(
     for n, case in enumerate(cases):
         print(f"{case['id']}: {clip(case['query'], 100)}", flush=True)
         # Started here, not in a thread, so a kill can't leave one running.
-        service = first if n == 0 else seeded()
+        service = first if n == 0 else seeded(candidate)
         study = f"study-{n + 1}"  # nothing that names the case, or what it tests
         try:
             sources = add_inputs(service, case)
             add_measured(service, case)
+            logs = run.model_logs(case["id"]) if os.environ.get(MODEL_LOGS, "").strip() else None
             async with open_session(service.url, service.tokens["agent"]) as session:
-                line = await run_case(session, client, case, sources, study, skills=skills)
+                line = await run_case(
+                    session, client, case, sources, study,
+                    skills=skills, skills_dir=skills_dir, candidate=candidate, model_logs=logs,
+                )
         except (ModelError, httpx2.TransportError) as error:
             keep_log(run, service, case, study)
             why = error if isinstance(error, ModelError) else f"can't reach the service: {error}"
@@ -595,13 +731,27 @@ async def _run(
     client: AsyncClient | None,
     real: genai.Client | None,
     skills: bool,
+    skills_dir: Path | None = None,
+    candidate: dict[str, str] | None = None,
 ) -> bool:
+    own = {"skills": skills, "skills_dir": skills_dir, "candidate": candidate}
     if client is not None:
-        return await run_cases(first, client, cases, run, skills=skills)
+        return await run_cases(first, client, cases, run, **own)
     assert real is not None
     # Hold the client open: google-genai closes its connections once it's dropped.
     async with real.aio as aio:
-        return await run_cases(first, aio, cases, run, skills=skills)
+        return await run_cases(first, aio, cases, run, **own)
+
+
+def private_runs(cases: list[dict[str, Any]], runs: Path) -> Path:
+    """Where the run's answers go: `runs`, unless a private case may run and `runs` is in
+    the repo. Then EVAL_PRIVATE_DIR/runs, so no private answer lands where the evolver,
+    or anyone with the repo, reads."""
+    if any(case.get("private") for case in cases) and runs.resolve().is_relative_to(ROOT.resolve()):
+        folder = private_dir()
+        assert folder is not None
+        return folder / "runs"
+    return runs
 
 
 def score(path: Path) -> None:
@@ -616,11 +766,22 @@ def main(args: list[str], *, client: AsyncClient | None = None, runs: Path = RUN
     """Run the eval cases the arguments pick, then score the answers. Returns the exit status.
 
     `client` is Gemini's async client, for tests to pass a fake. Without it, the client
-    is made from GEMINI_API_KEY. `runs` is the folder for the run file.
+    is made from GEMINI_API_KEY. `runs` is the folder for the run file; a run that may
+    hold a private case's answer goes to EVAL_PRIVATE_DIR/runs instead, if `runs` is in
+    the repo.
     """
     options = parse_args(args)
     try:
-        cases = select(load_cases(), split=options.split, ids=options.case)
+        candidate = None
+        if options.skill_dir:
+            folder = Path(options.skill_dir)
+            try:
+                name = candidate_name(folder)
+            except SkillError as error:
+                raise SetupError(str(error)) from None
+            candidate = {"skill": name, "version": candidate_hash(folder)}
+        cases = select(load_cases(private=True), split=options.split, ids=options.case)
+        runs = private_runs(cases, runs)
         real = None if client else model_client()  # no key, no service started
         settings = config()  # a bad setting, likewise
     except SetupError as error:
@@ -633,13 +794,18 @@ def main(args: list[str], *, client: AsyncClient | None = None, runs: Path = RUN
     # A kill, as from a timeout, raises SystemExit, so the service and its data still go.
     previous = signal.signal(signal.SIGTERM, _exit)
     try:
-        with Service() as first:
-            first.seed()
+        with (
+            with_candidate(Path(options.skill_dir)) if candidate else contextlib.nullcontext() as skills_dir,
+            Service() as first,
+        ):
+            first.seed(candidate)
             chosen = choose(first, cases, options.limit)
             if not chosen:
                 print("No cases to run.", file=sys.stderr)
                 return 1
-            if not asyncio.run(_run(first, chosen, run, client, real, not options.no_skills)):
+            if candidate:
+                print(f"With {candidate['skill']}'s candidate {short(candidate['version'])} in place of its live instructions.", flush=True)
+            if not asyncio.run(_run(first, chosen, run, client, real, not options.no_skills, skills_dir, candidate)):
                 status = 1
     except SetupError as error:
         print(error, file=sys.stderr)

@@ -46,9 +46,10 @@ DEFAULT_MODEL = "qwen3.5:9b"
 # one, such as the public demo's, still answers. 3.8 Flash is often overloaded.
 FALLBACK_MODEL = "gemini-3.6-flash"
 
-# Code reports activity and tokens, and checks the visitors' budget, so models never see
-# these tools: a model can't know its own token counts.
-CODE_ONLY = frozenset({"report_activity", "get_budget"})
+# Code reports activity and tokens, checks the visitors' budget and reads which skill
+# versions are approved, so models never see these tools: a model can't know its own
+# token counts, and the loader, not a model, decides which skills it gets.
+CODE_ONLY = frozenset({"report_activity", "get_budget", "list_approved_skills"})
 
 # The header that has the service's own agents act for one visitor, in that visitor's
 # sandbox. "*" reads every visitor's entries from read_log, and writes nothing.
@@ -61,7 +62,7 @@ BUDGET_SPENT = "Visitors have used today's agent budget. Sign in, or come back t
 
 # Tools the service lists only for planners. An agent's token never has them.
 PLANNER_ONLY = frozenset(
-    {"record_decision", "set_rule", "approve_skill", "accept_figure", "rate_finding", "remove_content"}
+    {"record_decision", "set_rule", "approve_skill", "revoke_skill", "accept_figure", "rate_finding", "remove_content"}
 )
 
 # The service's tools that write to a study, with the argument naming it. A run writes
@@ -71,6 +72,7 @@ WRITES = {
     "record_figure": "studyId",
     "record_check": "studyId",
     "record_finding": "studyId",
+    "ask_planner": "studyId",
     "add_engagement_need": "studyId",
     "propose_alignment": "studyId",
     "create_document": "studyId",
@@ -236,6 +238,8 @@ class Config:
     max_daily_usd: float = 10.0  # for this process in a UTC day, while it listens
     max_runs_per_hour: int = 20  # runs started while it listens, in any hour
     max_run_minutes: int = 10  # for one run, while it listens
+    intake_studies: int = 3  # studies the listener triages a new source in, unasked; 0 turns that off
+    intake_run_calls: int = 20  # max_run_calls for each of those runs
 
 
 def config() -> Config:
@@ -260,6 +264,8 @@ def config() -> Config:
         max_daily_usd=_dollars("MAX_DAILY_USD", 10.0),
         max_runs_per_hour=_count("MAX_RUNS_PER_HOUR", 20),
         max_run_minutes=_count("MAX_RUN_MINUTES", 10),
+        intake_studies=_count("INTAKE_STUDIES", 3, least=0),
+        intake_run_calls=_count("INTAKE_RUN_CALLS", 20),
     )
 
 
@@ -284,12 +290,12 @@ def _model(name: str) -> str:
     return FALLBACK_MODEL
 
 
-def _count(name: str, default: int) -> int:
+def _count(name: str, default: int, *, least: int = 1) -> int:
     value = os.environ.get(name, "").strip()
     if not value:
         return default
-    if not value.isdigit() or int(value) < 1:
-        raise SetupError(f"{name} must be a whole number of at least 1, not {value!r}")
+    if not value.isdigit() or int(value) < least:
+        raise SetupError(f"{name} must be a whole number of at least {least}, not {value!r}")
     return int(value)
 
 

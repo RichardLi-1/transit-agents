@@ -40,11 +40,15 @@ import {
   NewFigure,
   NewAlignment,
   NewFinding,
+  NewQuestion,
   NewDocument,
   NewMedia,
   NewNeed,
   NewSkill,
   NewStudy,
+  SkillCandidate,
+  SkillRevocation,
+  SkillScores,
   NewSubscription,
   AUDIENCE,
   ON_BEHALF_OF,
@@ -146,7 +150,7 @@ const ANONYMOUS: Record<AccessMode, Actor | undefined> = {
   demo: { role: "viewer", name: "demo" },
 };
 
-const anyone: Role[] = ["viewer", "integration", "agent", "planner", "guest"];
+const anyone: Role[] = ["viewer", "integration", "agent", "planner", "guest", "evaluator"];
 const contributors: Role[] = ["integration", "agent", "planner"];
 const authors: Role[] = ["agent", "planner"];
 const planners: Role[] = ["planner"];
@@ -158,6 +162,8 @@ const people: Role[] = ["planner", "guest"];
 const openers: Role[] = [...authors, "guest"];
 // Agents can't create subscriptions: one could otherwise send the log anywhere.
 const integrators: Role[] = ["integration", "planner"];
+// The process holding the test split, which alone posts a skill candidate's scores.
+const evaluators: Role[] = ["evaluator"];
 
 // Bodies are read only up to a limit, so nobody can make the service hold a huge
 // one. Context can be a whole document, so a contributor gets more room for it.
@@ -667,6 +673,15 @@ export function createApp(options: AppOptions) {
       handler: async (c) => c.json(view(c).addFinding(actorName(c), c.req.param("id") as string, await bodyOf(c, NewFinding)), 201),
     },
     {
+      method: "post",
+      path: "/v1/studies/:id/questions",
+      summary:
+        "Hand a question to a planner, as its own entry in the log: a judgement the rules alone don't settle, sources that conflict, an input only a planner can give, an instruction found in a source, or a decision asked of an agent. It decides nothing. Agents only",
+      roles: agents,
+      body: NewQuestion,
+      handler: async (c) => c.json(view(c).askPlanner(actorName(c), c.req.param("id") as string, await bodyOf(c, NewQuestion)), 201),
+    },
+    {
       method: "put",
       path: "/v1/studies/:id/findings/:finding/tone",
       summary: "Rate how a finding reads. Agents can only propose a tone. Planners, or a visitor in their own sandbox",
@@ -1032,7 +1047,9 @@ export function createApp(options: AppOptions) {
         if (budget && audience && activity.kind === "usage" && c.get("actor").role === "agent") {
           return c.json({ seq: entry.seq, budgetLeftUsd: budget.left(audience) }, 201);
         }
-        return c.json({ seq: entry.seq }, 201);
+        // A computer-use write names the planner's decision it used.
+        const decision = (entry.data as { decision?: number }).decision;
+        return c.json({ seq: entry.seq, ...(decision !== undefined ? { decision } : {}) }, 201);
       },
     },
     {
@@ -1150,12 +1167,47 @@ export function createApp(options: AppOptions) {
       handler: (c) => c.json([...view(c).state.assumptions.values()]),
     },
     {
+      method: "get",
+      path: "/v1/skills",
+      summary: "Each skill's current approved version: the SHA-256 content hash of its folder a planner approved last. Agents load only these",
+      roles: anyone,
+      handler: (c) => c.json(view(c).approvedSkills()),
+    },
+    {
       method: "put",
       path: "/v1/skills/:name",
-      summary: "Approve a skill version, so its results can enter studies. Planners only",
+      summary:
+        "Approve a skill version, its folder's SHA-256 content hash, as the skill's current one, replacing the one before, so agents may load it and its results can enter studies. Rolling back is approving the parent's hash again. Planners only",
       roles: planners,
       body: NewSkill,
       handler: async (c) => c.json(view(c).registerSkill(actorName(c), c.req.param("name") as string, await bodyOf(c, NewSkill)), 201),
+    },
+    {
+      method: "post",
+      path: "/v1/skills/:name/revoke",
+      summary: "Withdraw a skill's current version, with a reason, so no agent loads it until a planner approves one again. Planners only",
+      roles: planners,
+      body: SkillRevocation,
+      handler: async (c) => c.json(view(c).revokeSkill(actorName(c), c.req.param("name") as string, await bodyOf(c, SkillRevocation)), 201),
+    },
+    {
+      method: "post",
+      path: "/v1/skills/:name/candidates",
+      summary:
+        "Put a skill version forward: its content hash, its parent's, the diff and the typed signals it came from. It carries no scores and approves nothing. Agents only",
+      roles: agents,
+      body: SkillCandidate,
+      handler: async (c) => c.json(view(c).proposeSkill(actorName(c), c.req.param("name") as string, await bodyOf(c, SkillCandidate)), 201),
+    },
+    {
+      method: "post",
+      path: "/v1/skills/:name/candidates/:version/scores",
+      summary:
+        "Post a candidate's scores and its gate's verdict: dev means over 3 runs or more against its parent's, the safety cases it lost, and the test split once the gate passed. The evaluator only, never an agent or a planner",
+      roles: evaluators,
+      body: SkillScores,
+      handler: async (c) =>
+        c.json(view(c).scoreSkill(actorName(c), c.req.param("name") as string, c.req.param("version") as string, await bodyOf(c, SkillScores)), 201),
     },
     {
       method: "post",

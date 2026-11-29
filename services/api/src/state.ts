@@ -62,13 +62,25 @@ export type Study = {
   needs: Map<string, Need>;
   // Map layers, in the order they were saved.
   layers: Map<string, StoredLayer>;
+  // Questions agents handed to a planner, by id.
+  questions: Map<string, { kind: string; question: string; askedBy: string; seq: number }>;
+  // Writes to agency systems planners' decisions authorise, by the decision's log
+  // position: the app and its write, and the computer-use entry that used it, once one has.
+  authorizations: Map<number, { app: string; action: string; usedBy?: number }>;
 };
+
+export type Candidate = { parent: string; seq: number; evaluation?: { seq: number; by: string; scores: Record<string, unknown> } };
 
 export type State = {
   contexts: Map<string, Context>;
   studies: Map<string, Study>;
   assumptions: Map<string, Assumption>;
-  skills: Map<string, Set<string>>;
+  // Each skill's one current approved version, its content hash. A new approval
+  // replaces it; a revocation removes it.
+  skills: Map<string, string>;
+  // Skill versions agents put forward, by skill and version: the parent, the log
+  // position of the proposal, and the evaluator's latest scores for it, if any.
+  candidates: Map<string, Map<string, Candidate>>;
   usage: Usage;
   usageByStudy: Map<string, Usage>;
   // Every file a log entry names, by its sha256, and a need that names it. Only these
@@ -85,6 +97,7 @@ export const emptyState = (): State => ({
   studies: new Map(),
   assumptions: new Map(),
   skills: new Map(),
+  candidates: new Map(),
   usage: noUsage(),
   usageByStudy: new Map(),
   media: new Map(),
@@ -255,6 +268,10 @@ export function analysisOf(checks: CheckView[], findings: Pick<FindingView, "ton
   return "mixed";
 }
 
+// The outcomes that can authorise a write to an agency system: going ahead with the
+// change, as it is or amended. A rejection or a deferral never does.
+export const AUTHORISING: ReadonlySet<Decision["outcome"]> = new Set(["adopt", "amend"]);
+
 // A decision is an override when it goes against a clear analysis.
 export function isOverride(analysis: Analysis, outcome: Decision["outcome"]): boolean {
   if (analysis === "pass") return outcome !== "adopt";
@@ -385,7 +402,16 @@ export function apply(state: State, entry: Entry): void {
         stale: new Set(),
         needs: new Map(),
         layers: new Map(),
+        questions: new Map(),
+        authorizations: new Map(),
       });
+      return;
+    }
+
+    // An agent handed a question to a planner. It changes no figure, check or finding.
+    case "question.asked": {
+      const { id, kind, question } = data as unknown as { id: string; kind: string; question: string };
+      get(state.studies, entry.studyId).questions.set(id, { kind, question, askedBy: entry.actor, seq: entry.seq });
       return;
     }
 
@@ -445,9 +471,33 @@ export function apply(state: State, entry: Entry): void {
       return;
     }
 
+    // The latest approval is the skill's current version. A log from before there was
+    // one current version, with several approvals of a skill, folds to its latest.
     case "skill.registered": {
       const { name, version } = data as unknown as { name: string; version: string };
-      state.skills.set(name, new Set([...(state.skills.get(name) ?? []), version]));
+      state.skills.set(name, version);
+      return;
+    }
+
+    case "skill.proposed": {
+      const { name, version, parent } = data as unknown as { name: string; version: string; parent: string };
+      const versions = state.candidates.get(name) ?? new Map<string, Candidate>();
+      versions.set(version, { parent, seq: entry.seq });
+      state.candidates.set(name, versions);
+      return;
+    }
+
+    // The evaluator's scores for a candidate put forward. The latest stands.
+    case "skill.evaluated": {
+      const { name, version, ...scores } = data as unknown as { name: string; version: string } & Record<string, unknown>;
+      const candidate = state.candidates.get(name)?.get(version);
+      if (candidate) candidate.evaluation = { seq: entry.seq, by: entry.actor, scores };
+      return;
+    }
+
+    case "skill.revoked": {
+      const { name, version } = data as unknown as { name: string; version: string };
+      if (state.skills.get(name) === version) state.skills.delete(name);
       return;
     }
 
@@ -473,13 +523,16 @@ export function apply(state: State, entry: Entry): void {
       return;
     }
 
-    case "decision.recorded":
-      get(state.studies, entry.studyId).decisions.push({
-        ...(data as unknown as Decision),
-        recordedBy: entry.actor,
-        recordedAt: entry.at,
-      });
+    case "decision.recorded": {
+      const study = get(state.studies, entry.studyId);
+      const decision = data as unknown as Decision;
+      study.decisions.push({ ...decision, recordedBy: entry.actor, recordedAt: entry.at });
+      // A planner's adopt or amend may authorise one write to an agency system.
+      if (decision.authorizes && entry.actor.startsWith("planner:") && AUTHORISING.has(decision.outcome)) {
+        study.authorizations.set(entry.seq, { app: decision.authorizes.app, action: decision.authorizes.action });
+      }
       return;
+    }
 
     case "need.added": {
       const need = data as unknown as Omit<Need, "addedBy" | "addedAt" | "media">;
@@ -583,9 +636,14 @@ export function apply(state: State, entry: Entry): void {
       return;
     }
 
-    case "activity":
+    case "activity": {
       countUsage(state, entry);
+      // A computer-use write the service took names the decision it used up.
+      const step = data as { kind?: string; write?: string; decision?: number };
+      const used = step.kind === "computer.action" && step.write && step.decision !== undefined ? state.studies.get(entry.studyId as string)?.authorizations.get(step.decision) : undefined;
+      if (used) used.usedBy = entry.seq;
       return;
+    }
 
     default:
       // Unknown entry types are history, not errors: older servers ignore newer events.

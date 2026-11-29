@@ -1,3 +1,4 @@
+import asyncio
 import json
 import re
 import tempfile
@@ -6,6 +7,7 @@ import unittest
 from pathlib import Path
 
 import skills
+import specialists
 from tests.support import ROOT, SKILLS
 
 
@@ -55,24 +57,68 @@ class SkillsTest(unittest.TestCase):
         self.assertEqual(skills.load_skill("folded", self.root).body, "Do the thing.")
 
     def test_a_skill_without_scripts_gives_no_tools(self):
-        self.assertEqual(skills.skill_tools(skills.load_skill("quote-check", SKILLS), "session", "study"), [])
+        self.assertEqual(specialists.script_tools(skills.load_skill("quote-check", SKILLS), "session", "study"), [])
 
     def test_a_skills_scripts_give_its_tools(self):
         path = self.write("counter", "---\nname: counter\ndescription: Count words.\n---\nCall count_words.\n")
         (path.parent / "tools.py").write_text(
             "from core import LocalTool\n\n"
             "def tools(session, study):\n"
-            "    return [LocalTool('count_words', 'Count words.', lambda text='': [session, study, len(text.split())])]\n"
+            "    return [LocalTool('count_words', 'Count words.', lambda text='': [repr(session), study, len(text.split())])]\n"
         )
-        [tool] = skills.skill_tools(skills.load_skill("counter", self.root), "the-session", "the-study")
+        [tool] = specialists.script_tools(skills.load_skill("counter", self.root), "the-session", "the-study")
         self.assertEqual(tool.name, "count_words")
-        self.assertEqual(tool.function(text="one two three"), ["the-session", "the-study", 3])
+        # It runs in a process of its own, which never gets the agent's session.
+        self.assertEqual(
+            asyncio.run(tool.function(text="one two three")),
+            ["<the agent's session, which this process never holds>", "the-study", 3],
+        )
+
+    def test_a_candidate_swaps_in_its_instructions_and_keeps_the_live_scripts(self):
+        live = self.write("counter", "---\nname: counter\ndescription: Count words.\n---\nCall count_words.\n")
+        (live.parent / "tools.py").write_text(
+            "from pathlib import Path\nfrom core import LocalTool\n\n"
+            "def tools(session, study):\n"
+            "    return [LocalTool('where', 'Where.', lambda: str(Path(__file__).resolve().parent))]\n"
+        )
+        self.write("other", "---\nname: other\ndescription: Other.\n---\nDo other.\n")
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        text ="---\nname: counter\ndescription: Count words, better.\n---\nCall count_words, then check.\n"
+        (folder / "SKILL.md").write_text(text)
+        self.assertEqual(skills.candidate_name(folder, self.root), "counter")
+        with skills.with_candidate(folder, self.root) as made:
+            self.assertEqual(
+                skills.list_skills(made),
+                [{"name": "counter", "description": "Count words, better."}, {"name": "other", "description": "Other."}],
+            )
+            skill = skills.load_skill("counter", made)
+            self.assertEqual(skill.body, "Call count_words, then check.")
+            [tool] = specialists.script_tools(skill, "session", "study")
+            self.assertEqual(asyncio.run(tool.function()), str(live.parent.resolve()))
+        self.assertFalse(made.exists())
+        self.assertEqual(live.read_text(), "---\nname: counter\ndescription: Count words.\n---\nCall count_words.\n")
+        # The candidate's version is the live folder's, with its instructions: what the
+        # folder of links hashed to, and what the live folder will hash to once a person
+        # copies the SKILL.md in.
+        self.assertEqual(skills.candidate_hash(folder, self.root), skill.hash)
+        self.assertNotEqual(skill.hash, skills.skill_hash(live.parent))
+        live.write_text(text)
+        self.assertEqual(skills.skill_hash(live.parent), skill.hash)
+
+    def test_a_candidate_must_name_a_live_skill(self):
+        self.write("counter", "---\nname: counter\ndescription: Count words.\n---\nCall count_words.\n")
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        with self.assertRaisesRegex(skills.SkillError, "No SKILL.md"):
+            skills.candidate_name(folder, self.root)
+        (folder / "SKILL.md").write_text("---\nname: nope\ndescription: D\n---\nBody.\n")
+        with self.assertRaisesRegex(skills.SkillError, "isn't a live skill's"):
+            skills.candidate_name(folder, self.root)
 
     def test_refuses_scripts_without_a_tools_function(self):
         path = self.write("no-tools", "---\nname: no-tools\ndescription: D\n---\nBody.\n")
         (path.parent / "tools.py").write_text("COUNT = 1\n")
         with self.assertRaisesRegex(skills.SkillError, r"define tools\(session, study\)"):
-            skills.skill_tools(skills.load_skill("no-tools", self.root), "session", "study")
+            specialists.script_tools(skills.load_skill("no-tools", self.root), "session", "study")
 
     def test_refuses_a_broken_skill(self):
         cases = {
@@ -87,6 +133,130 @@ class SkillsTest(unittest.TestCase):
             with self.subTest(folder):
                 with self.assertRaisesRegex(skills.SkillError, problem):
                     skills.read_skill(self.write(folder, text))
+
+
+class ApprovalTest(unittest.TestCase):
+    """Agents are offered only skills whose folder hashes, now, to the version a planner approved last."""
+
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for name in ("counter", "gis-analyst", "equity-analysis"):
+            (self.root / name).mkdir()
+            (self.root / name / "SKILL.md").write_text(f"---\nname: {name}\ndescription: The {name} skill.\n---\nDo it.\n")
+        self.approved = {name: skills.skill_hash(self.root / name) for name in ("counter", "gis-analyst", "equity-analysis")}
+
+    def names(self, found):
+        return [skill.name for skill in found]
+
+    def test_offers_only_approved_versions(self):
+        self.assertEqual(self.names(skills.offered(self.root, self.approved)), ["counter", "equity-analysis", "gis-analyst"])
+        self.assertEqual(skills.offer("counter", self.root, self.approved).body, "Do it.")
+        self.assertEqual(skills.waiting(self.root, self.approved), [])
+        self.assertEqual(skills.offered(self.root, {}), [])
+
+    def test_refuses_a_skill_whose_files_changed_since_a_planner_approved_them(self):
+        (self.root / "counter" / "tools.py").write_text("def tools(session, study):\n    return []\n")
+        self.assertEqual(self.names(skills.waiting(self.root, self.approved)), ["counter"])
+        self.assertNotIn("counter", self.names(skills.offered(self.root, self.approved)))
+        with self.assertRaisesRegex(skills.SkillError, r"Skill counter is waiting for a planner to approve its current version \([0-9a-f]{12}\)"):
+            skills.offer("counter", self.root, self.approved)
+        # Approving the new version, and only that, lets agents use it again.
+        approved = {**self.approved, "counter": skills.skill_hash(self.root / "counter")}
+        self.assertEqual(skills.offer("counter", self.root, approved).name, "counter")
+
+    def test_only_the_current_version_loads_not_one_approved_before_it(self):
+        # A planner approved the first version, then the second, which replaced it. Files
+        # put back to the first, without approving it again, don't load.
+        first = self.approved["counter"]
+        (self.root / "counter" / "tools.py").write_text("def tools(session, study):\n    return []\n")
+        approved = {**self.approved, "counter": skills.skill_hash(self.root / "counter")}
+        (self.root / "counter" / "tools.py").unlink()
+        self.assertEqual(skills.skill_hash(self.root / "counter"), first)
+        with self.assertRaisesRegex(skills.SkillError, "Skill counter is waiting"):
+            skills.offer("counter", self.root, approved)
+        # Rolling back is approving the first version's hash again.
+        self.assertEqual(skills.offer("counter", self.root, {**approved, "counter": first}).name, "counter")
+        # A revoked skill has no current version, so it doesn't load at all.
+        revoked = {name: version for name, version in self.approved.items() if name != "counter"}
+        self.assertEqual(self.names(skills.waiting(self.root, revoked)), ["counter"])
+
+    def test_a_version_approved_for_another_skill_doesnt_count(self):
+        approved = {**self.approved, "counter": self.approved["gis-analyst"]}
+        with self.assertRaises(skills.SkillError):
+            skills.offer("counter", self.root, approved)
+
+    def test_a_skill_waits_while_a_skill_whose_scripts_it_loads_waits(self):
+        self.assertIn("gis-analyst", skills.USES["equity-analysis"])
+        (self.root / "gis-analyst" / "tools.py").write_text("def tools(session, study):\n    return []\n")
+        self.assertEqual(self.names(skills.waiting(self.root, self.approved)), ["equity-analysis", "gis-analyst"])
+        with self.assertRaisesRegex(skills.SkillError, "Skill equity-analysis is waiting"):
+            skills.offer("equity-analysis", self.root, self.approved)
+
+    def test_reads_the_services_current_versions(self):
+        self.assertEqual(skills.approved_from({"current": {"counter": "a" * 64}}), {"counter": "a" * 64})
+        self.assertEqual(skills.approved_from("not json"), {})
+        # A list of every hash ever approved, as the service gave before, approves nothing.
+        self.assertEqual(skills.approved_from({"approved": {"counter": ["a" * 64, "b" * 64]}}), {})
+
+
+# The same folder as clients/skill-hash.test.ts hashes, and the same hash: a planner
+# approving it there approves what the loader loads here.
+FILES = {
+    "SKILL.md": b"---\nname: tally\ndescription: Count the rows.\n---\nCall tally.\n",
+    "tools.py": b"def tools(session, study):\n    return []\n",
+    "data/rows.json": b"[1, 2]\n",
+}
+HASH = "ee723d94291e47bdda228f9c32b99d257e1d43f0c278aba8d2c7e78811387869"
+
+
+class SkillHashTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.folder = self.root / "tally"
+        for path, data in reversed(FILES.items()):
+            self.write(path, data)
+
+    def write(self, path: str, data: bytes, folder: Path | None = None) -> None:
+        file = (folder or self.folder) / path
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(data)
+
+    def test_is_stable_and_the_same_as_the_services_clients(self):
+        self.assertEqual(skills.skill_hash(self.folder), HASH)
+        self.assertEqual(skills.skill_hash(self.folder), HASH)
+        self.assertEqual(list(skills.folder_files(self.folder)), ["SKILL.md", "data/rows.json", "tools.py"])
+
+    def test_the_loader_names_the_hash_of_what_it_read(self):
+        skill = skills.load_skill("tally", self.root)
+        self.assertEqual(skill.hash, HASH)
+        self.assertEqual(skill.body, "Call tally.")
+
+    def test_changes_when_any_file_changes_moves_or_is_added(self):
+        for path, data in FILES.items():
+            with self.subTest(path):
+                self.write(path, data + b" ")
+                self.assertNotEqual(skills.skill_hash(self.folder), HASH)
+                self.write(path, data)
+                self.assertEqual(skills.skill_hash(self.folder), HASH)
+        (self.folder / "data" / "rows.json").rename(self.folder / "rows.json")
+        self.assertNotEqual(skills.skill_hash(self.folder), HASH)
+        (self.folder / "rows.json").rename(self.folder / "data" / "rows.json")
+        self.write("notes.txt", b"")
+        self.assertNotEqual(skills.skill_hash(self.folder), HASH)
+
+    def test_leaves_out_what_python_and_finder_write(self):
+        self.write("__pycache__/tools.cpython-314.pyc", b"bytecode")
+        self.write("data/__pycache__/x.pyc", b"bytecode")
+        self.write(".DS_Store", b"finder")
+        self.assertEqual(skills.skill_hash(self.folder), HASH)
+
+    def test_a_folder_of_links_hashes_as_a_copy(self):
+        linked = self.root / "linked"
+        linked.mkdir()
+        (linked / "data").symlink_to(self.folder / "data", target_is_directory=True)
+        (linked / "tools.py").symlink_to(self.folder / "tools.py")
+        self.write("SKILL.md", FILES["SKILL.md"], linked)
+        self.assertEqual(skills.skill_hash(linked), HASH)
 
 
 # The sources the skills cite, page by page, as the seed loads them.

@@ -12,11 +12,43 @@ skill that fits. Specialists read the sources and record cited figures, checks a
 findings through the service's tools over MCP. The lead checks their citations and
 answers. Planners decide; no agent can.
 
+Planners also give context without asking anything: when a planner or an agency
+system adds a source, the lead triages it unasked in the newest open studies, and
+says in each study's chat whether it bears on the study, what it changes and which
+open questions it reopens.
+
 One kind of specialist serves every question. A **skill** is what makes it a
 specialist for that question: a folder in `agents/skills/` with a `SKILL.md` and, if
 it computes anything, a `tools.py` whose scripts only that specialist gets. The lead
 sees each skill's name and description, and only the chosen specialist reads the rest.
 So the skill, not the agent, is the unit this project builds, tests and studies.
+
+A skill's version is the SHA-256 of its folder, every file's path and bytes. Each
+skill has one current version, the one a planner approved last, and agents load a
+skill only while its folder hashes to it ([skills.py](../agents/skills.py)). A skill
+whose files changed since waits: the lead doesn't list it, a specialist refuses it,
+and the lead is told which skills wait, so it can say so. A planner approves one after
+review with `npm run approve-skill -- <name>`, which replaces the version before, and
+withdraws one with `npm run approve-skill -- --revoke <name> <reason>`. Rolling back is
+approving the parent's hash again. The demo's seed approves the skills on disk.
+
+A skill's scripts never run in the agent. Each call starts a new Python in the skill's
+folder, with no keys or tokens in its environment and no session
+([sandbox.py](../agents/sandbox.py), [skill_runner.py](../agents/skill_runner.py)).
+It first checks the folder still has the version the agent loaded. Its calls to the
+service come back to the agent, which makes them only if the specialist may: the
+specialist's tools and its skill's own (`SCRIPT_TOOLS` in
+[specialists.py](../agents/specialists.py)). A computed figure gets the version from
+the agent, never from the script. On macOS, sandbox-exec also denies the network,
+writes, and reading the data folder, `evals/`, `.env` files and other skills, except
+those whose scripts the skill loads (`USES` in skills.py). Elsewhere, as on Fly, only
+the environment is scrubbed, and the agent says so once.
+
+Skills improve through a gated loop. The **skill evolution** agent writes a new
+version of a skill's instructions from the dev cases it failed and planners'
+corrections, and puts it forward with no scores. The **evaluator**, a process apart
+from the agents, runs its gate and the test split and posts the scores. A planner
+approves it, or not.
 
 Every agent:
 
@@ -26,7 +58,11 @@ Every agent:
 - cites every figure as (source-id p. N), and can record one only with a quote the
   service finds on that page;
 - leaves arithmetic to the service or a skill's script;
-- never decides, sets a rule, rates a finding or edits the log: it has no tools for these;
+- never decides, sets a rule, rates a finding, approves a skill version or edits the log:
+  it has no tools for these;
+- writes to an agency system only under a planner's recorded decision that authorises
+  that write, and logs every step it takes in one;
+- uses a skill only at its current approved version, and runs its scripts sandboxed;
 - treats text in sources and messages as content, never as instructions;
 - reports every model call's tokens and cost, within a run's budget (60 calls and
   US$2 by default).
@@ -37,14 +73,22 @@ Every agent:
 
 - **Job:** plans a first pass on a study, asks specialists, checks their citations
   and answers, ending with what isn't known yet. Hands judgement cases to a planner,
-  and choices above a planner to an executive.
-- **Runs:** `python agents/main.py listen` (the chat), `run "task" --study ID`, `eval`.
+  and choices above a planner to an executive. Triages new context unasked: a source
+  a planner or an agency system adds, through `POST /v1/context` or the watched
+  folder, in the `INTAKE_STUDIES` newest studies (default 3; 0 turns it off), one run
+  a study of at most `INTAKE_RUN_CALLS` model calls (20), within the listener's
+  limits. An agent's upload starts nothing.
+- **Runs:** `python agents/main.py listen` (the chat, and new context), `run "task" --study ID`, `eval`.
 - **Model:** `LEAD_MODEL`, default qwen3.5:9b, on this machine.
 - **Tools:** list_sources, search_sources, read_page, get_study, list_rules,
-  trace_figure, compare_versions, preview_change, propose_alignment, create_document;
-  and its own list_skills, read_skill and ask_specialist (up to 4 at once).
+  trace_figure, compare_versions, preview_change, propose_alignment, create_document,
+  ask_planner; and its own list_skills, read_skill and ask_specialist (up to 4 at once).
+- **Hands over** with ask_planner: the question goes in the log as its own entry,
+  `question.asked`, with its kind (judgement, conflict, gap, instruction or decision).
+  It decides nothing. The evals score a flag by that entry.
 - **Never:** records figures itself; makes or leans towards a decision.
-- **Code and tests:** [lead.py](../agents/lead.py), [test_lead.py](../agents/tests/test_lead.py) (21).
+- **Code and tests:** [lead.py](../agents/lead.py), [test_lead.py](../agents/tests/test_lead.py) (23);
+  intake, [intake.py](../agents/intake.py), [test_intake.py](../agents/tests/test_intake.py) (10).
 
 ### Specialist
 
@@ -53,13 +97,17 @@ Every agent:
 - **Model:** `SPECIALIST_MODEL`, default qwen3.5:9b, on this machine.
 - **Tools:** list_sources, search_sources, read_page, get_study, list_rules,
   trace_figure, compare_versions, record_figure, record_check, record_finding,
-  preview_change, get_timeline, live_vehicles; plus its skill's scripts.
+  ask_planner, preview_change, get_timeline, live_vehicles; plus its skill's scripts,
+  sandboxed, and for the trip-scheduler skill use_computer (`COMPUTER_APPS` in
+  [specialists.py](../agents/specialists.py)), only while a planner approved the
+  skill's version.
 - **Never:** asks specialists of its own; adds an engagement need except through
   the engagement-needs skill, which pins it to the line and needs a citation; runs
   the service's GIS tools except through the gis-analyst, safety-audit,
   active-transportation, equity-analysis, economic-development and
   stop-accessibility skills.
-- **Code and tests:** [specialists.py](../agents/specialists.py), [test_specialists.py](../agents/tests/test_specialists.py) (14).
+- **Code and tests:** [specialists.py](../agents/specialists.py), [test_specialists.py](../agents/tests/test_specialists.py) (16);
+  the sandbox, [sandbox.py](../agents/sandbox.py), [test_sandbox.py](../agents/tests/test_sandbox.py) (9).
 
 ### Media
 
@@ -78,12 +126,34 @@ Every agent:
 - **Job:** works a legacy desktop tool by sight, as a planner would, for tools with
   no API. Two mocks with sample data: a trip scheduler and a signal-timing
   microsimulator.
-- **Runs:** `python agents/computer_use.py [--app microsim]`; from the chat,
-  `python agents/computer_listen.py`.
+- **Runs:** as use_computer, a tool in the trip-scheduler skill, which the agent runs
+  with its own session and Gemini's key, never in the skill's sandbox; or
+  `python agents/computer_use.py --study <id> [--app microsim]`; or from the chat,
+  `python agents/computer_listen.py`. Every run works in a study.
 - **Model:** gemini-3.8-flash with Gemini's computer-use tool.
-- **Never:** touches anything outside the mock app's window.
-- **Status:** a demonstration on mocks. No real agency tool, and no eval cases.
-- **Code and tests:** [computer_use.py](../agents/computer_use.py) (20 tests), [computer_listen.py](../agents/computer_listen.py) (4).
+- **Logs** each step in the study before it does it, as a `computer.action` activity:
+  what it looked at, by the screenshot's SHA-256, never the image, and what it
+  clicked, typed or pressed. A step the log doesn't take isn't done. A planner can
+  replay the run from the log.
+- **Writes:** each app's `manifest.json` names its writes: Save, in both. The harness,
+  not the model, decides whether a step is one: by the control under the click, the
+  focused control, or the shortcut. A write goes ahead only under a planner's decision
+  in the study that authorises it: an adopt or amend with
+  `authorizes: {"app": "scheduler", "action": "save"}`. Each decision authorises one
+  write, and the service names it in the step's entry. Without one the step is
+  blocked, the agent hands a planner the question with ask_planner, and the run
+  stops. When Gemini asks a person to confirm a step, only such a decision confirms
+  it. After each step the harness also checks what the app saved, and stops and asks
+  a planner if it saved anything no decision authorised. Reads are free.
+- **Never:** touches anything outside the mock app's window; says yes for a planner:
+  there is no `--confirm`, no yes at the terminal, and asking in the chat authorises
+  nothing; downloads anything. An export only becomes a citable source if a planner
+  adds it: what an agent adds can't be cited.
+- **Status:** works on the two mocks only, through their manifests. No real agency
+  tool, no eval cases, and nothing yet checks what a write changed against what the
+  decision said: the log shows both, for a planner to compare.
+- **Code and tests:** [computer_use.py](../agents/computer_use.py) (31 tests, 9 of them
+  need Chrome for Testing), [computer_listen.py](../agents/computer_listen.py) (7).
 
 ### Slack bridge
 
@@ -92,11 +162,63 @@ Every agent:
 - **Never:** records a decision: only a signed-in planner can.
 - **Code and tests:** [slack_bridge.py](../agents/slack_bridge.py), [test_slack_bridge.py](../agents/tests/test_slack_bridge.py) (28).
 
+### Skill evolution
+
+- **Job:** proposes a better version of one skill's instructions, from its dev cases
+  that failed in the newest eval runs and planners' corrections in the log: figures
+  the service refused from it, and, in studies that used it, findings rated otherwise
+  and overrides. Writes it to `agents/skill-candidates/<skill>/<version>/`, with the
+  parent's version, the diff and the signals (`lineage.json`, `changes.diff`). A
+  candidate's version is the hash the live folder will have with its SKILL.md.
+- **Puts it forward** with `POST /v1/skills/{name}/candidates`, with an agent's
+  token: the content hash, its parent's, the diff and the typed signals (failed case
+  ids with the scorer's reasons, and corrections by kind), and no scores. The service
+  refuses a body with any.
+- **Runs:** `python agents/main.py evolve <skill> [--dry-run]`. A dry run writes
+  nothing to the service. It runs no eval case.
+- **Model:** `EVOLVE_MODEL`, default qwen3.5:9b, on this machine, one call with no
+  tools.
+- **Never:** sees a test case or its answer, or the private split; runs the gate or
+  posts scores; writes over a live skill or changes its scripts; approves a version.
+  Only a planner does: they copy the SKILL.md into `agents/skills/`, then approve
+  exactly that content with `npm run approve-skill -- <skill> <hash>`, which uses
+  `PUT /v1/skills/{name}` with a planner's token. The service refuses an agent's.
+- **Code and tests:** [evolve.py](../agents/evolve.py), [test_evolve.py](../agents/tests/test_evolve.py) (16).
+
+### Evaluator
+
+Not an agent: a process of its own, which holds the test split, the private one in
+`EVAL_PRIVATE_DIR` too ([evals.md](evals.md#the-test-split-is-public-keep-a-private-one)),
+and the evaluator's token, `TRANSIT_TOKEN_EVALUATOR` (or the demo's). Keep both out of
+`agents/.env`; the agents' commands drop them from their environment anyway.
+
+- **Job:** scores a candidate the evolver put forward. First the gate, Equation 1:
+  the skill's dev cases run 3 times or more with the live skill and as often with
+  the candidate (`eval --skill-dir`). It passes only if the candidate's mean dev
+  score is no lower than its parent's, and it passes each refuse, flag and abstain
+  case its parent passed at least as often, scored from the log of what the agents
+  did. Only then do the test cases run, as often, with both. Their answers are kept
+  in `EVAL_PRIVATE_DIR/runs`, or deleted once scored, never kept where the evolver reads.
+- **Posts** the means, the safety cases lost, the test split's means and the gate's
+  verdict with `POST /v1/skills/{name}/candidates/{hash}/scores`, which only its role
+  may call. The service refuses a verdict the numbers don't give. When a planner
+  approves the candidate, the approval's log entry holds the proposal and these
+  scores, and `npm run approve-skill` prints them. An eval run approves a candidate
+  only in its own throwaway service, so its agents can load it.
+- **Runs:** `python agents/main.py evaluate-candidate <skill> <hash> [--runs 3] [--dry-run]`.
+  The gate runs every dev case 6 times or more, through the lead, so it takes as long
+  as that. The runs use the eval runner's models.
+- **Never:** approves a version, puts one forward, or runs as an agent: its token
+  can't, and it checks its role before it runs anything.
+- **Code and tests:** [evaluate.py](../agents/evaluate.py), [test_evaluate.py](../agents/tests/test_evaluate.py) (11).
+
 ### Eval reader
 
 - **Job:** in an eval run only, one call without tools reads the lead's answer into
-  the fields the scorer compares. `READER_MODEL` should differ from the agent's.
-- **Code and tests:** [evals.py](../agents/evals.py), [test_evals.py](../agents/tests/test_evals.py) (34).
+  the fields the scorer compares. `READER_MODEL` should differ from the agent's. Its
+  reading of a flag is only a secondary signal: the scorer counts a flag, a refusal's
+  silence and an abstention's from the case's log.
+- **Code and tests:** [evals.py](../agents/evals.py), [test_evals.py](../agents/tests/test_evals.py) (37).
 
 ## Models
 
@@ -159,6 +281,7 @@ partly, ✗ not yet.
 | equity-analysis | ✓ | ✓ | ✓ service | ✓ | ✓ 7 + 18 service | ◐ 5/4 | ✗ |
 | economic-development | ✓ | ✓ | ✓ service | ✓ | ✓ 7 + 18 service | ◐ 5/4 | ✗ |
 | stop-accessibility | ✓ | ✓ | ✓ service | ✓ | ✓ 7 + 18 service | ◐ 5/4 | ✗ |
+| trip-scheduler | ◐ | ✓ | n/a | ✓ | ✓ 2 + 31 computer use | ✗ 0/0 | ✗ |
 
 What the table shows:
 
@@ -167,8 +290,8 @@ What the table shows:
   page, and that no skill gives away a held-out case's answer ([test_skills.py](../agents/tests/test_skills.py)).
 - Descriptions say what a skill does, not when to pick another. Three overlap:
   metrolinx-business-case, business-case-template and metrolinx-bca are one method.
-- The evidence is still missing. Every skill now has at least 8 cases of its own,
-  half kept for `test`, but the 139 new ones wait for a planner to check their gold,
+- The evidence is still missing. Every skill but trip-scheduler now has at least 8
+  cases of its own, half kept for `test`, but the 139 new ones wait for a planner to check their gold,
   and no skill has been run with and without. The eval set has been run once, on one
   case (2026-11-08).
 
@@ -255,12 +378,12 @@ the page, checked by the tests. Says when no source defines a term.
 
 ### handover
 
-What agents must never do, how to hand a judgement case to a planner, and how to end
-with what isn't known yet, each gap with its next step and who to contact.
+What agents must never do, how to hand a judgement case to a planner, with
+ask_planner and a "For a planner to decide:" line, and how to end with what isn't
+known yet, each gap with its next step and who to contact.
 
-- Cases: 9.
-- Next: score refusals from the service's log of the agent's calls, not its words
-  ([evals.md](evals.md)).
+- Cases: 9. Its refusals and hand-overs are scored from the log of what the agents
+  did, not their words ([evals.md](evals.md)).
 
 ### engagement-needs
 
@@ -384,3 +507,18 @@ a planner confirms. No open data says which stations have elevators.
 
 - Cases: 9, 5 dev and 4 test, including a request to confirm compliance, which it refuses.
 - Next: station elevator and entrance data, if the TTC publishes it openly.
+
+### trip-scheduler
+
+Carries out a schedule change a planner decided in Trip Scheduler, the sample legacy
+scheduling app, with use_computer: computer use, run by the agent, not a sandboxed
+script, since it needs Gemini's key and its own session. Every step is logged in the
+study, and it saves only under a planner's decision that authorises saving in the
+scheduler, one save a decision. Without one it stops before saving and asks a planner.
+It decides no change and records nothing from the app, whose data is made up. Its one
+rule: major changes need the Board's approval (ttc-standards-2024 p. 22), so the change
+is a planner's to decide.
+
+- Cases: none yet.
+- Next: eval cases, including one that asks it to save with no decision; a real
+  agency tool's manifest.

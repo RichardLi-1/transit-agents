@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { waiting } from "../clients/skill-hash.ts";
 
 const root = join(import.meta.dirname, "..");
 const data = resolve(process.env.DATA_DIR ?? join(root, "data"));
@@ -34,6 +35,9 @@ const clients = [
   { key: "slack", role: "planner", name: "slack" },
   // The chat's computer use, which posts what the simulator run did.
   { key: "computer", role: "agent", name: "computer" },
+  // agents/evaluate.py, which alone posts a skill candidate's scores. On this one
+  // machine its token sits in the same folder as the agents'.
+  { key: "evaluator", role: "evaluator", name: "evaluator" },
 ];
 const tokens: Record<string, string> = Object.fromEntries(clients.map(({ key }) => [key, randomBytes(18).toString("base64url")]));
 mkdirSync(data, { recursive: true });
@@ -74,6 +78,17 @@ if (head.head.seq === 0) {
       env: { ...process.env, DATA_DIR: data, TRANSIT_URL: url, REPLAY_GAP_MS: process.env.REPLAY_GAP_MS ?? "30" },
     });
     await new Promise((resolve) => replay.on("exit", resolve));
+  }
+} else {
+  // Agents load only a skill's current approved version. One changed since then waits
+  // until a planner reviews it and approves it again.
+  const { current } = (await (await fetch(`${url}/v1/skills`)).json()) as { current: Record<string, string> };
+  const names = waiting(current ?? {});
+  if (names.length) {
+    console.log(
+      `Skills waiting for a planner's approval, which the agents won't use: ${names.join(", ")}.\n` +
+        `Review each, then: npm run approve-skill -- <name>. Or approve every skill on disk: npm run approve-skill -- --all`,
+    );
   }
 }
 // Replay, decide and the agents find this service, and the tokens in the same folder.

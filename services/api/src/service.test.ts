@@ -156,15 +156,44 @@ describe("Service", () => {
   });
 
   describe("computed figures", () => {
-    const computed = NewFigure.parse({ id: "travel-time", label: "Travel time", value: 12, basis: { kind: "computed", skill: "travel-time-compare", version: "1.0.0", inputs: [{ assumption: "ridership-realised" }] } });
+    const version = createHash("sha256").update("travel-time-compare's folder").digest("hex");
+    const computed = NewFigure.parse({ id: "travel-time", label: "Travel time", value: 12, basis: { kind: "computed", skill: "travel-time-compare", version, inputs: [{ assumption: "ridership-realised" }] } });
     const check = NewCheck.parse({ id: "tt", label: "Travel time", figure: "travel-time", op: "<", threshold: { assumption: "max-minutes" } });
     const approve = () => {
-      service.registerSkill("planner:ana", "travel-time-compare", { version: "1.0.0", description: "r5py before and after" });
+      service.registerSkill("planner:ana", "travel-time-compare", { version, description: "r5py before and after" });
       service.setAssumption("planner:ana", "max-minutes", NewAssumption.parse({ value: 20, reason: "Target" }));
     };
 
     it("need an approved skill version", () => {
       rejects(() => service.addFigure("agent:a", "lawrence", computed), "unregistered_skill");
+    });
+
+    it("need the content hash approved for that skill, never a label or another skill's", () => {
+      // A self-reported version string isn't a content hash, so it never reaches the check.
+      assert.equal(NewFigure.safeParse({ ...computed, basis: { ...computed.basis, version: "1.0.0" } }).success, false);
+      assert.equal(NewFigure.safeParse({ ...computed, basis: { ...computed.basis, version: version.slice(0, 12) } }).success, false);
+      service.registerSkill("planner:ana", "other-skill", { version, description: "Another skill" });
+      rejects(() => service.addFigure("agent:a", "lawrence", computed), "unregistered_skill");
+      service.registerSkill("planner:ana", "travel-time-compare", { version: "f".repeat(64), description: "Another version" });
+      rejects(() => service.addFigure("agent:a", "lawrence", computed), "unregistered_skill");
+      approve();
+      assert.equal(service.addFigure("agent:a", "lawrence", computed).value, 12);
+    });
+
+    it("need the skill's current version: one approved before it, or one revoked, no longer counts", () => {
+      approve();
+      const next = "f".repeat(64);
+      const replaced = service.registerSkill("planner:ana", "travel-time-compare", { version: next, description: "A new version" });
+      assert.deepEqual(replaced, { name: "travel-time-compare", version: next, previous: version });
+      rejects(() => service.addFigure("agent:a", "lawrence", { ...computed, id: "again" }), "unregistered_skill");
+      // Rolling back is approving the parent's hash again.
+      service.registerSkill("planner:ana", "travel-time-compare", { version, description: "Back to the parent" });
+      assert.equal(service.addFigure("agent:a", "lawrence", { ...computed, id: "again" }).value, 12);
+      rejects(() => service.revokeSkill("planner:ana", "travel-time-compare", { reason: "Wrong one", version: next }), "not_current");
+      service.revokeSkill("planner:ana", "travel-time-compare", { reason: "Gives wrong travel times" });
+      assert.deepEqual(service.approvedSkills(), { current: {} });
+      rejects(() => service.addFigure("agent:a", "lawrence", { ...computed, id: "third" }), "unregistered_skill");
+      rejects(() => service.revokeSkill("planner:ana", "travel-time-compare", { reason: "Again" }), "not_found");
     });
 
     it("can't pass a check until a planner accepts them", () => {
@@ -745,7 +774,7 @@ describe("visitors", () => {
     const { seq } = view.recordActivity("guest:a", "lawrence", { kind: "message", text: CANARY });
     const head = root.log.head().seq;
     rejects(() => view.addContext("agent:lead", NewContext.parse({ id: "mine", title: "Mine", text: CANARY })), "shared_only");
-    rejects(() => view.registerSkill("agent:lead", "mine", { version: "1", description: "Mine" }), "shared_only");
+    rejects(() => view.registerSkill("agent:lead", "mine", { version: "a".repeat(64), description: "Mine" }), "shared_only");
     rejects(() => view.removeContent("agent:lead", seq, "Mine"), "shared_only");
     rejects(() => view.dismissNeed("guest:a", "lawrence", "poster", { reason: "Not wanted" }), "shared_only");
     rejects(() => view.withdrawMedia("guest:a", "lawrence", "poster", "f".repeat(64), { reason: "Not wanted" }), "shared_only");

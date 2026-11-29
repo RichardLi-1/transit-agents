@@ -87,6 +87,23 @@ flowchart LR
    its street, or a bus stop with its bus. Images and videos are kept by their
    hash outside the log, which records the hash, the model, the prompt and what
    it drew on, and they are always labelled Illustrative.
+9. **Skills run only as a planner approved them.** A skill's version is the
+   SHA-256 of its folder, every file's path and bytes. Each skill has one current
+   version, the one a planner approved last. Agents load a skill only while its
+   folder hashes to it, and a computed figure must name it. The agent names it, never the
+   skill's script. Each call to a script runs in a new process with no keys or
+   tokens; the agent makes its calls to the service, and only those its
+   specialist may make. On macOS, sandbox-exec also keeps it off the network and
+   away from the data folder, the eval cases, `.env` files and other skills.
+10. **Agents read agency systems freely, and write to one only under a planner's
+    decision.** Computer use logs each step in the study before it does it: what it
+    looked at, by the screenshot's hash, and what it clicked, typed or pressed. Each
+    sample app's manifest names its writes, such as Save. A write is logged, and
+    done, only under a planner's adopt or amend decision that authorises it, and
+    each decision authorises one. Without one the agent stops and asks a planner.
+    The chat, the model and the agent can't say yes for a planner. What an agent
+    exports or adds can't be cited until a planner adds it. Today this holds for the
+    two sample apps only.
 
 ## API
 
@@ -95,16 +112,37 @@ Full schema at `GET /openapi.json`.
 - Add context: `POST /v1/context`, or drop a file in the watched folder
 - Search source pages: `GET /v1/search`
 - Open a study: `POST /v1/studies`
-- Report agent activity, tokens and cost: `POST /v1/studies/{id}/activity`
+- Report agent activity, tokens and cost: `POST /v1/studies/{id}/activity`. A
+  `computer.action` that names a write is logged only while a planner's decision
+  authorises it unused, and the entry names that decision; otherwise it's refused
+  (403 `needs_decision`), and never in a visitor's sandbox
 - Add a figure: `POST /v1/studies/{id}/figures`
 - Test a figure against a rule: `POST /v1/studies/{id}/checks`
 - Add a finding, such as consultation: `POST /v1/studies/{id}/findings`
+- Hand a question to a planner, as its own log entry (agents only): `POST /v1/studies/{id}/questions`,
+  with its kind: judgement, conflict, gap, instruction or decision. It decides nothing
 - Rate how a finding reads: `PUT /v1/studies/{id}/findings/{finding}/tone`
-- Approve a skill version: `PUT /v1/skills/{name}`
+- Approve a skill version, its folder's SHA-256, as the skill's current one,
+  replacing the one before (planners only): `PUT /v1/skills/{name}`, or
+  `npm run approve-skill -- <name> [<hash>]` after review. With the hash, it
+  approves only if the folder still has it. Rolling back is approving the parent's
+  hash again. The demo's seed approves the skills on disk
+- Withdraw a skill's current version, so no agent loads it (planners only):
+  `POST /v1/skills/{name}/revoke`, or `npm run approve-skill -- --revoke <name> <reason>`
+- Each skill's current version: `GET /v1/skills`
+- Put a skill version forward, with its content hash, its parent's, the diff and
+  the typed signals it came from, and no scores (agents only):
+  `POST /v1/skills/{name}/candidates`. It approves nothing
+- Post a candidate's scores and its gate's verdict (the evaluator only):
+  `POST /v1/skills/{name}/candidates/{hash}/scores`. The service checks the verdict
+  follows from the numbers. A planner's approval of the candidate then logs them
+  beside the proposal
 - Accept a skill's result: `POST /v1/studies/{id}/figures/{figure}/accept`
 - Set or change a rule or assumption: `PUT /v1/assumptions/{key}`
 - Try a change without recording it: `POST /v1/studies/{id}/preview`
-- Record a decision: `POST /v1/studies/{id}/decisions`
+- Record a decision: `POST /v1/studies/{id}/decisions`. An adopt or amend may
+  authorise one write to an agency system, as `authorizes: {"app": "scheduler",
+  "action": "save"}`
 - Ping the executive on Slack about an answer's executive decision (planners only): `POST /v1/studies/{id}/escalate`
 - Propose something to make for public engagement: `POST /v1/studies/{id}/needs`
 - Ask for it to be made: `POST /v1/studies/{id}/needs/{need}/create`
@@ -149,12 +187,18 @@ are JSON, sent as JSON.
 - **Viewer:** reads.
 - **Integration:** reads, adds citable context, subscribes webhooks.
 - **Agent:** reads, adds context that can't be cited, adds figures and findings,
-  and proposes engagement needs. An agent that claims a request to make a need
-  attaches the media made for it, or says why it couldn't.
+  hands questions to planners, proposes engagement needs, and puts skill versions
+  forward, approving none. An agent that claims a request to make a need
+  attaches the media made for it, or says why it couldn't. It logs each step of
+  computer use, and writes to an agency system only under a planner's decision.
 - **Guest:** a visitor, or someone signed in who isn't a planner. Chats, rates,
   accepts, sets assumptions and asks for engagement media, in their own sandbox.
-- **Planner:** everything else, with citable context. Only planners decide, take
-  a file down and drop a need, and only their rules, ratings, acceptances and
+- **Evaluator:** reads, and posts a skill candidate's scores, which nobody else may.
+  It is the process that holds the eval set's test split, not an agent, and approves
+  nothing.
+- **Planner:** everything else, with citable context. Only planners decide,
+  authorise a write to an agency system, approve or revoke a skill version, take a
+  file down and drop a need, and only their rules, ratings, acceptances and
   requests for media reach the shared record.
 
 Webhooks can only go to hosts listed in `WEBHOOK_HOSTS`.

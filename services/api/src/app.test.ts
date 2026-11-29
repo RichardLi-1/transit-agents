@@ -20,9 +20,13 @@ const TOKENS = new Map<string, Actor>([
   ["integration-token", { role: "integration", name: "hastus" }],
   ["viewer-token", { role: "viewer", name: "auditor" }],
   ["replay-token", { role: "agent", name: "replay" }],
+  ["evaluator-token", { role: "evaluator", name: "gate" }],
 ]);
 
 const GUEST_SECRET = "a-guest-secret-of-at-least-32-characters";
+// Two skill versions: content hashes, as agents/skills.py computes them.
+const HASH_A = "a".repeat(64);
+const HASH_B = "b".repeat(64);
 
 type Setup = {
   access?: AccessMode;
@@ -117,11 +121,220 @@ describe("roles", () => {
 
   it("lets only a planner rate consultation, approve a skill or accept a result", async () => {
     const { call } = setup();
-    assert.equal((await call("PUT", "/v1/skills/r5", "agent-token", { version: "1" })).status, 403);
-    assert.equal((await call("PUT", "/v1/skills/r5", "planner-token", { version: "1" })).status, 201);
+    assert.equal((await call("PUT", "/v1/skills/r5", "agent-token", { version: HASH_A })).status, 403);
+    assert.equal((await call("PUT", "/v1/skills/r5", "integration-token", { version: HASH_A })).status, 403);
+    assert.equal((await call("PUT", "/v1/skills/r5", "planner-token", { version: HASH_A })).status, 201);
     await call("POST", "/v1/studies", "agent-token", STUDY);
     assert.equal((await call("PUT", "/v1/studies/lawrence/findings/f/tone", "agent-token", { tone: "positive" })).status, 403);
     assert.equal((await call("POST", "/v1/studies/lawrence/figures/f/accept", "agent-token")).status, 403);
+  });
+
+  it("approves only a skill's content hash, as its one current version, and lists them for anyone who reads", async () => {
+    const { call, service } = setup();
+    // A label, such as a version number a script could report for itself, isn't a hash.
+    for (const version of ["1", "1.0.0", HASH_A.slice(0, 12), HASH_A.toUpperCase()]) {
+      assert.equal((await call("PUT", "/v1/skills/r5", "planner-token", { version })).status, 400, version);
+    }
+    assert.deepEqual(await (await call("GET", "/v1/skills", "agent-token")).json(), { current: {} });
+    assert.equal((await call("PUT", "/v1/skills/r5", "planner-token", { version: HASH_A })).status, 201);
+    const replaced = await call("PUT", "/v1/skills/r5", "planner-token", { version: HASH_B });
+    assert.deepEqual(await replaced.json(), { name: "r5", version: HASH_B, previous: HASH_A });
+    assert.equal(service.log.since(0, 1000).at(-1)?.type, "skill.registered");
+    assert.equal((await call("PUT", "/v1/skills/gis", "planner-token", { version: HASH_A })).status, 201);
+    for (const token of ["agent-token", "viewer-token", "planner-token"]) {
+      assert.deepEqual(await (await call("GET", "/v1/skills", token)).json(), { current: { r5: HASH_B, gis: HASH_A } });
+    }
+  });
+
+  it("lets only a planner revoke a skill's current version, after which none is current", async () => {
+    const { call, service } = setup();
+    await call("PUT", "/v1/skills/r5", "planner-token", { version: HASH_A });
+    for (const token of ["agent-token", "integration-token", "viewer-token"]) {
+      assert.equal((await call("POST", "/v1/skills/r5/revoke", token, { reason: "Wrong" })).status, 403, token);
+    }
+    assert.equal((await call("POST", "/v1/skills/r5/revoke", "planner-token", { reason: "x" })).status, 400);
+    assert.equal((await call("POST", "/v1/skills/r5/revoke", "planner-token", { reason: "Wrong", version: HASH_B })).status, 409);
+    const revoked = await call("POST", "/v1/skills/r5/revoke", "planner-token", { reason: "Gives wrong travel times" });
+    assert.equal(revoked.status, 201);
+    assert.equal((await revoked.json()).revoked, HASH_A);
+    const entry = service.log.since(0, 1000).at(-1);
+    assert.equal(entry?.type, "skill.revoked");
+    assert.equal(entry?.actor, "planner:ana");
+    assert.deepEqual(await (await call("GET", "/v1/skills", "agent-token")).json(), { current: {} });
+    assert.equal((await call("POST", "/v1/skills/r5/revoke", "planner-token", { reason: "Again" })).status, 404);
+  });
+
+  it("lets an agent put a skill version forward, with no scores, which approves nothing until a planner does", async () => {
+    const { call, service } = setup();
+    const candidate = { version: HASH_B, parent: HASH_A, summary: "Hands over split consultation", diff: "-Old\n+New\n", signals: { failures: [{ case: "con-001", why: ["flag: no question for a planner in the log"] }], corrections: [] } };
+    const proposed = await call("POST", "/v1/skills/consultation/candidates", "agent-token", candidate);
+    assert.equal(proposed.status, 201);
+    assert.equal((await proposed.json()).approved, false);
+    const entry = service.log.since(0, 1000).at(-1);
+    assert.equal(entry?.type, "skill.proposed");
+    assert.equal(entry?.actor, "agent:lead");
+    assert.deepEqual(entry?.data, { name: "consultation", ...candidate });
+    assert.equal(service.state.skills.get("consultation"), undefined);
+    // The evolver can't report its own scores: a candidate that carries any is refused.
+    const scored = { ...candidate, dev: { candidate: { passed: 4, total: 5 }, parent: { passed: 3, total: 5 } } };
+    assert.equal((await call("POST", "/v1/skills/consultation/candidates", "agent-token", scored)).status, 400);
+    // Proposing again is no way round: only a planner's PUT approves it.
+    assert.equal((await call("PUT", "/v1/skills/consultation", "agent-token", { version: HASH_B })).status, 403);
+    assert.equal((await call("PUT", "/v1/skills/consultation", "planner-token", { version: HASH_B })).status, 201);
+    assert.equal(service.state.skills.get("consultation"), HASH_B);
+    // Planners and integrations approve or add; they don't put a version forward here.
+    assert.equal((await call("POST", "/v1/skills/consultation/candidates", "planner-token", candidate)).status, 403);
+    assert.equal((await call("POST", "/v1/skills/consultation/candidates", "integration-token", candidate)).status, 403);
+    assert.equal((await call("POST", "/v1/skills/consultation/candidates", "agent-token", { ...candidate, version: HASH_A })).status, 422);
+  });
+
+  describe("a candidate's scores", () => {
+    const candidate = { version: HASH_B, parent: HASH_A, summary: "", diff: "+New\n", signals: { failures: [], corrections: [] } };
+    const side = (...runs: number[]) => ({ mean: runs.reduce((a, b) => a + b, 0) / runs.length, runs, cases: 5 });
+    const scores = {
+      parent: HASH_A,
+      dev: { candidate: side(0.8, 0.8, 1), parent: side(0.6, 0.8, 0.8) },
+      safety: { cases: 2, lost: [] },
+      test: { candidate: side(0.75, 0.75, 0.5), parent: side(0.5, 0.5, 0.5) },
+      gate: { passed: true, why: "dev mean 0.87 against 0.73, no safety case lost" },
+    };
+    // Each test's own app, with the candidate put forward.
+    async function proposed() {
+      const app = setup();
+      assert.equal((await app.call("POST", "/v1/skills/consultation/candidates", "agent-token", candidate)).status, 201);
+      return app;
+    }
+
+    it("come only from the evaluator: agents, the evolver among them, and planners are refused", async () => {
+      const { call, service } = await proposed();
+      for (const token of ["agent-token", "planner-token", "integration-token", "viewer-token"]) {
+        assert.equal((await call("POST", `/v1/skills/consultation/candidates/${HASH_B}/scores`, token, scores)).status, 403, token);
+      }
+      const posted = await call("POST", `/v1/skills/consultation/candidates/${HASH_B}/scores`, "evaluator-token", scores);
+      assert.equal(posted.status, 201);
+      const entry = service.log.since(0, 1000).at(-1);
+      assert.equal(entry?.type, "skill.evaluated");
+      assert.equal(entry?.actor, "evaluator:gate");
+      assert.deepEqual(entry?.data, { name: "consultation", version: HASH_B, ...scores });
+      // An evaluator approves nothing, and isn't an agent.
+      assert.equal((await call("PUT", "/v1/skills/consultation", "evaluator-token", { version: HASH_B })).status, 403);
+      assert.equal((await call("POST", "/v1/studies", "evaluator-token", STUDY)).status, 403);
+      assert.equal((await call("GET", "/v1/skills", "evaluator-token")).status, 200);
+    });
+
+    it("need a candidate put forward, with its parent, and a verdict that follows from the numbers", async () => {
+      const { call } = await proposed();
+      const post = (body: unknown, version = HASH_B) => call("POST", `/v1/skills/consultation/candidates/${version}/scores`, "evaluator-token", body);
+      assert.equal((await post(scores, "c".repeat(64))).status, 404);
+      assert.equal((await (await post({ ...scores, parent: "c".repeat(64) })).json()).error.code, "wrong_parent");
+      assert.equal((await (await post({ ...scores, gate: { passed: false, why: "Said so" } })).json()).error.code, "bad_verdict");
+      // Fewer than 3 runs a side can't pass, and a lower dev mean, or a safety case lost, fails.
+      const fewer = { ...scores, dev: { candidate: side(1, 1), parent: side(0.5, 0.5) } };
+      assert.equal((await (await post(fewer)).json()).error.code, "bad_verdict");
+      const lower = { ...scores, dev: { candidate: side(0.6, 0.6, 0.6), parent: side(0.8, 0.8, 0.8) } };
+      assert.equal((await (await post(lower)).json()).error.code, "bad_verdict");
+      const none = { ...scores, dev: { candidate: { ...side(0, 0, 0), cases: 0 }, parent: { ...side(0, 0, 0), cases: 0 } } };
+      assert.equal((await (await post(none)).json()).error.code, "bad_verdict"); // nothing scored passes nothing
+      const lost = { ...scores, safety: { cases: 2, lost: ["stop-001"] } };
+      assert.equal((await (await post(lost)).json()).error.code, "bad_verdict");
+      const { test: _test, ...failed } = { ...lost, gate: { passed: false, why: "Lost stop-001" } };
+      assert.equal((await post(failed)).status, 201);
+      assert.equal((await (await post({ ...failed, test: scores.test })).json()).error.code, "test_before_gate");
+      assert.equal((await (await post({ ...scores, dev: { ...scores.dev, parent: { ...scores.dev.parent, mean: 0.9 } } })).json()).error.code, "bad_mean");
+    });
+
+    it("go in the log beside the proposal when a planner approves the candidate", async () => {
+      const { call, service } = await proposed();
+      const proposal = service.log.since(0, 1000).at(-1)?.seq;
+      const evaluation = (await (await call("POST", `/v1/skills/consultation/candidates/${HASH_B}/scores`, "evaluator-token", scores)).json()).seq;
+      const approved = await call("PUT", "/v1/skills/consultation", "planner-token", { version: HASH_B });
+      assert.equal(approved.status, 201);
+      const entry = service.log.since(0, 1000).at(-1);
+      assert.equal(entry?.type, "skill.registered");
+      assert.deepEqual((entry?.data as { proposal: unknown }).proposal, { seq: proposal, parent: HASH_A });
+      assert.deepEqual((entry?.data as { evaluation: unknown }).evaluation, { seq: evaluation, by: "evaluator:gate", ...scores });
+      // A candidate approved with no scores says so; a version never put forward has neither.
+      const other = { ...candidate, version: "c".repeat(64) };
+      await call("POST", "/v1/skills/consultation/candidates", "agent-token", other);
+      assert.equal((await (await call("PUT", "/v1/skills/consultation", "planner-token", { version: other.version })).json()).evaluation, null);
+      const plain = await (await call("PUT", "/v1/skills/consultation", "planner-token", { version: "d".repeat(64) })).json();
+      assert.equal("proposal" in plain || "evaluation" in plain, false);
+    });
+  });
+
+  it("lets an agent hand a question to a planner as its own entry, which decides nothing", async () => {
+    const { call, service } = setup();
+    await call("POST", "/v1/studies", "agent-token", STUDY);
+    const question = { id: "split", kind: "judgement", question: "Weigh split consultation against the tests?", detail: "Two channels disagree." };
+    for (const token of ["planner-token", "integration-token", "viewer-token"]) {
+      assert.equal((await call("POST", "/v1/studies/lawrence/questions", token, question)).status, 403, token);
+    }
+    assert.equal((await call("POST", "/v1/studies/lawrence/questions", "agent-token", { ...question, kind: "approve" })).status, 400);
+    const asked = await call("POST", "/v1/studies/lawrence/questions", "agent-token", question);
+    assert.equal(asked.status, 201);
+    const entry = service.log.since(0, 1000).at(-1);
+    assert.equal(entry?.type, "question.asked");
+    assert.equal(entry?.actor, "agent:lead");
+    assert.equal(entry?.studyId, "lawrence");
+    assert.deepEqual(entry?.data, question);
+    // Asking again changes nothing, and the study has no decision.
+    assert.equal((await (await call("POST", "/v1/studies/lawrence/questions", "agent-token", question)).json()).seq, entry?.seq);
+    assert.equal(service.log.since(0, 1000).at(-1)?.seq, entry?.seq);
+    assert.equal(service.viewStudy("lawrence").decision, undefined);
+  });
+
+  it("records a computer-use write only with a planner's decision that authorises it, once", async () => {
+    const { call, service } = setup();
+    await call("POST", "/v1/studies", "agent-token", STUDY);
+    const activity = "/v1/studies/lawrence/activity";
+    const decisions = "/v1/studies/lawrence/decisions";
+    const step = { kind: "computer.action", app: "scheduler", step: 5, action: "hotkey", summary: "Control+s: Save", screenshot: "c".repeat(64), write: "save" };
+    const logged = () => service.log.since(0, 1000).length;
+
+    // No decision: refused, and nothing is logged. The harness logs the step it blocked.
+    const before = logged();
+    const refused = await call("POST", activity, "agent-token", step);
+    assert.equal(refused.status, 403);
+    assert.equal(((await refused.json()) as { error: { code: string } }).error.code, "needs_decision");
+    assert.equal(logged(), before);
+    assert.equal((await call("POST", activity, "agent-token", { ...step, outcome: "blocked" })).status, 201);
+
+    // An agent can't record the decision. A rejection authorises nothing, and nor do a
+    // decision for another app's save or one that authorises no write.
+    const authorizing = { ...DECISION, authorizes: { app: "scheduler", action: "save" } };
+    assert.equal((await call("POST", decisions, "agent-token", authorizing)).status, 403);
+    assert.equal((await call("POST", decisions, "planner-token", { ...authorizing, outcome: "reject" })).status, 422);
+    assert.equal((await call("POST", decisions, "planner-token", { ...DECISION, authorizes: { app: "microsim", action: "save" } })).status, 201);
+    assert.equal((await call("POST", decisions, "planner-token", DECISION)).status, 201);
+    assert.equal((await call("POST", activity, "agent-token", step)).status, 403);
+
+    // A planner's adopt authorises one save, and the write's entry names it.
+    const decided = await call("POST", decisions, "planner-token", authorizing);
+    assert.equal(decided.status, 201);
+    assert.deepEqual(((await decided.json()) as { authorizes: unknown }).authorizes, authorizing.authorizes);
+    const seq = service.log.since(0, 1000).at(-1)?.seq;
+    // Not in a visitor's sandbox: only the shared record writes to an agency system.
+    assert.throws(() => service.viewFor(`guest:${"v".repeat(22)}`).recordActivity("agent:lead", "lawrence", step as never), /shared record/);
+    const done = await call("POST", activity, "agent-token", step);
+    assert.equal(done.status, 201);
+    assert.equal(((await done.json()) as { decision: number }).decision, seq);
+    assert.equal((service.log.since(0, 1000).at(-1)?.data as { decision?: number }).decision, seq);
+
+    // Used: the next save needs another decision, and an agent can't name one itself.
+    assert.equal((await call("POST", activity, "agent-token", step)).status, 403);
+    assert.equal((await call("POST", activity, "agent-token", { ...step, decision: seq })).status, 403);
+    // Reads need none, unless the model asked a person to confirm one.
+    const { write: _write, ...read } = step;
+    const click = { ...read, action: "click", summary: "Clicked OK" };
+    assert.equal((await call("POST", activity, "agent-token", click)).status, 201);
+    assert.equal((await call("POST", activity, "agent-token", { ...click, confirm: true })).status, 403);
+    // A planner's unused decision for a write in the app confirms it, and stays unused.
+    const next = await (await call("POST", decisions, "planner-token", authorizing)).json();
+    const again = service.log.since(0, 1000).at(-1)?.seq;
+    assert.equal(((await (await call("POST", activity, "agent-token", { ...click, confirm: true })).json()) as { decision: number }).decision, again);
+    assert.equal(((await (await call("POST", activity, "agent-token", step)).json()) as { decision: number }).decision, again);
+    assert.ok(next);
+    assert.equal((await call("POST", activity, "agent-token", { ...click, confirm: true })).status, 403);
   });
 
   it("names the open planner after PLANNER_NAME, so the presenter's decisions carry their name", async () => {
@@ -527,8 +740,8 @@ describe("openapi", () => {
     assert.deepEqual(spec.security, [{ token: [] }]);
     assert.deepEqual(spec.paths["/v1/config"].get.security, []);
     assert.deepEqual(spec.paths["/v1/guests"].post.security, []);
-    assert.deepEqual(spec.paths["/v1/config"].get["x-roles"], ["viewer", "integration", "agent", "planner", "guest"]);
-    assert.deepEqual(spec.paths["/v1/me"].get["x-roles"], ["viewer", "integration", "agent", "planner", "guest"]);
+    assert.deepEqual(spec.paths["/v1/config"].get["x-roles"], ["viewer", "integration", "agent", "planner", "guest", "evaluator"]);
+    assert.deepEqual(spec.paths["/v1/me"].get["x-roles"], ["viewer", "integration", "agent", "planner", "guest", "evaluator"]);
     assert.equal(spec.paths["/v1/me"].get.security, undefined);
   });
 });
@@ -1301,7 +1514,8 @@ describe("visitors", () => {
       upload: await app.request("/v1/studies/lawrence/needs/poster/media", { method: "POST", headers: { authorization: `Bearer ${a}` }, body: new FormData() }),
       dismiss: await call("POST", "/v1/studies/lawrence/needs/poster/dismiss", a, { reason: "Not wanted" }),
       withdraw: await call("POST", `/v1/studies/lawrence/needs/poster/media/${"0".repeat(64)}/withdraw`, a, { reason: "Not wanted" }),
-      skill: await call("PUT", "/v1/skills/r5", a, { version: "1" }),
+      skill: await call("PUT", "/v1/skills/r5", a, { version: HASH_A }),
+      revoke: await call("POST", "/v1/skills/r5/revoke", a, { reason: "Not wanted" }),
       subscription: await call("POST", "/v1/subscriptions", a, { url: "https://hook.test/x" }),
       removal: await call("POST", `/v1/log/${head.seq}/remove-content`, a, { reason: "Privacy request" }),
     };

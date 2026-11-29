@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import {
   evaluate,
+  GATE_RUNS,
   MEDIA_LABEL,
   MEDIA_MAX_BYTES,
   MEDIA_TYPES,
@@ -43,6 +44,7 @@ import type {
   NewFigure as NewFigureSchema,
   NewAlignment as NewAlignmentSchema,
   NewFinding as NewFindingSchema,
+  NewQuestion as NewQuestionSchema,
   NeedClaim as NeedClaimSchema,
   NeedFailure as NeedFailureSchema,
   NeedWithdrawal as NeedWithdrawalSchema,
@@ -50,6 +52,8 @@ import type {
   NewMedia as NewMediaSchema,
   NewNeed as NewNeedSchema,
   NewStudy as NewStudySchema,
+  SkillCandidate as SkillCandidateSchema,
+  SkillScores as SkillScoresSchema,
   AreaRequest as AreaRequestSchema,
   BufferRequest as BufferRequestSchema,
   OverlayRequest as OverlayRequestSchema,
@@ -71,6 +75,7 @@ import {
   addSpend,
   analysisOf,
   apply,
+  AUTHORISING,
   assumptionValues,
   checksFor,
   countUsage,
@@ -113,6 +118,11 @@ export class ApiError extends Error {
 const notFound = (what: string, id: string) => new ApiError(404, "not_found", `No ${what} "${id}"`);
 
 const sharedOnly = (what: string) => new ApiError(403, "shared_only", `${what} only in the shared record, not in a visitor's sandbox`);
+
+// A skill's name is its folder's: lowercase letters, numbers and dashes.
+function checkSkillName(name: string) {
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(name)) throw new ApiError(400, "invalid_name", "Use lowercase letters, numbers and dashes");
+}
 
 type Change = { id: string; from: number; to: number };
 type CheckChange = { id: string; from: string; to: string };
@@ -458,8 +468,14 @@ export class Service {
 
     if (basis.kind === "computed") {
       if (input.value === undefined) throw new ApiError(422, "missing_value", "A computed figure needs a value");
-      if (!this.state.skills.get(basis.skill)?.has(basis.version)) {
-        throw new ApiError(422, "unregistered_skill", `Skill "${basis.skill}" version ${basis.version} has not been approved`);
+      // The version is the skill's content hash, which the agent's loader computed
+      // from the files it ran. Only the skill's current approved version counts.
+      if (this.state.skills.get(basis.skill) !== basis.version) {
+        throw new ApiError(
+          422,
+          "unregistered_skill",
+          `Skill "${basis.skill}" version ${basis.version} has not been approved: it isn't the skill's current version. A planner approves a skill's content hash with PUT /v1/skills/${basis.skill}`,
+        );
       }
       for (const dependency of basis.inputs) this.requireInput(study, dependency);
       this.rejectCycles(study, input.id, basis);
@@ -533,6 +549,18 @@ export class Service {
     this.commit({ actor, type: "finding.recorded", studyId, data: input });
     const { seq: _seq, ...finding } = study.findings.get(input.id) as FindingView & { seq: number };
     return finding;
+  }
+
+  // An agent hands a question to a planner, as its own entry: the typed hand-over
+  // the evals score a flag by. It decides nothing, and records no result. Asking the
+  // same question again, by its id, changes nothing.
+  askPlanner(actor: string, studyId: string, input: z.output<typeof NewQuestionSchema>) {
+    const study = this.study(studyId);
+    const asked = study.questions.get(input.id);
+    if (asked) return { id: input.id, kind: asked.kind, question: asked.question, seq: asked.seq };
+    if (input.citation) this.verifyCitation(input.citation);
+    const entry = this.commit({ actor, type: "question.asked", studyId, data: input });
+    return { id: input.id, kind: input.kind, question: input.question, seq: entry.seq };
   }
 
   // A draft alignment option, as a finding that carries one.
@@ -715,6 +743,10 @@ export class Service {
   recordDecision(actor: string, studyId: string, input: z.output<typeof NewDecisionSchema>): Decision {
     const view = this.viewStudy(studyId);
     if (input.citation) this.verifyCitation(input.citation);
+    // Going ahead authorises a write; deciding not to, or not yet, can't.
+    if (input.authorizes && !AUTHORISING.has(input.outcome)) {
+      throw new ApiError(422, "bad_authorization", `A decision to ${input.outcome} authorises no write: only adopt or amend does`);
+    }
     const data = {
       outcome: input.outcome,
       reason: input.reason,
@@ -722,6 +754,7 @@ export class Service {
       analysis: view.analysis,
       override: isOverride(view.analysis, input.outcome),
       ...(input.citation ? { citation: input.citation } : {}),
+      ...(input.authorizes ? { authorizes: input.authorizes } : {}),
     };
     this.commit({ actor, type: "decision.recorded", studyId, data });
     return this.study(studyId).decisions.at(-1) as Decision;
@@ -729,11 +762,89 @@ export class Service {
 
   // --- Skills and removal ---------------------------------------------------
 
+  // Each skill's current approved content hash. Agents load a skill only while its
+  // folder hashes to it.
+  approvedSkills(): { current: Record<string, string> } {
+    return { current: Object.fromEntries(this.state.skills) };
+  }
+
+  // A planner approves a version: it becomes the skill's current one, replacing the
+  // one before, which no agent loads any more. Rolling back is approving the parent's
+  // hash again.
+  // When the version is a candidate an agent put forward, the approval's entry names
+  // the proposal and carries the evaluator's scores for it, or null if none were posted,
+  // so the log shows what the planner approved it on.
   registerSkill(actor: string, name: string, input: { version: string; description: string }) {
     if (this.audience) throw sharedOnly("Skills are approved");
-    if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(name)) throw new ApiError(400, "invalid_name", "Use lowercase letters, numbers and dashes");
-    this.commit({ actor, type: "skill.registered", data: { name, ...input } });
-    return { name, versions: [...(this.state.skills.get(name) ?? [])] };
+    checkSkillName(name);
+    const previous = this.state.skills.get(name) ?? null;
+    const candidate = this.state.candidates.get(name)?.get(input.version);
+    const review = candidate
+      ? {
+          proposal: { seq: candidate.seq, parent: candidate.parent },
+          evaluation: candidate.evaluation ? { seq: candidate.evaluation.seq, by: candidate.evaluation.by, ...candidate.evaluation.scores } : null,
+        }
+      : {};
+    this.commit({ actor, type: "skill.registered", data: { name, ...input, previous, ...review } });
+    return { name, version: input.version, previous, ...review };
+  }
+
+  // The evaluator, the process holding the test split, posts a candidate's scores and
+  // its gate's verdict. Only a candidate put forward can be scored, against the parent
+  // it was put forward with, and the verdict must follow from the numbers: each mean is
+  // its runs' mean, over GATE_RUNS runs or more on each side, and the gate passes only
+  // if the candidate's dev mean is no lower than its parent's and it lost no safety case.
+  scoreSkill(actor: string, name: string, version: string, input: z.output<typeof SkillScoresSchema>) {
+    if (this.audience) throw sharedOnly("Skills are scored");
+    checkSkillName(name);
+    const candidate = this.state.candidates.get(name)?.get(version);
+    if (!candidate) throw new ApiError(404, "not_found", `No candidate ${version} of skill "${name}" was put forward`);
+    if (input.parent !== candidate.parent) {
+      throw new ApiError(422, "wrong_parent", `Candidate ${version} was put forward with parent ${candidate.parent}, not ${input.parent}`);
+    }
+    const sides = [input.dev.candidate, input.dev.parent, ...(input.test ? [input.test.candidate, input.test.parent] : [])];
+    for (const side of sides) {
+      const mean = side.runs.reduce((sum, run) => sum + run, 0) / side.runs.length;
+      if (Math.abs(mean - side.mean) > 1e-9) throw new ApiError(422, "bad_mean", `A mean of ${side.mean} isn't its runs' mean, ${mean}`);
+    }
+    const runs = Math.min(input.dev.candidate.runs.length, input.dev.parent.runs.length);
+    const scored = input.dev.candidate.cases > 0;
+    const passes = runs >= GATE_RUNS && scored && input.dev.candidate.mean >= input.dev.parent.mean && input.safety.lost.length === 0;
+    if (input.gate.passed !== passes) {
+      throw new ApiError(
+        422,
+        "bad_verdict",
+        `The gate ${passes ? "passes" : "fails"} on these numbers: ${GATE_RUNS} runs or more a side, a dev case scored, a dev mean no lower than the parent's, and no safety case lost`,
+      );
+    }
+    if (input.test && !passes) throw new ApiError(422, "test_before_gate", "Test cases are scored only once the gate passes");
+    const entry = this.commit({ actor, type: "skill.evaluated", data: { name, version, ...input } });
+    return { name, version, seq: entry.seq, gate: input.gate };
+  }
+
+  // A planner withdraws a skill's current version. No agent loads the skill, and no
+  // computed figure may name it, until a planner approves a version again.
+  revokeSkill(actor: string, name: string, input: { reason: string; version?: string }) {
+    if (this.audience) throw sharedOnly("Skills are revoked");
+    checkSkillName(name);
+    const current = this.state.skills.get(name);
+    if (!current) throw new ApiError(404, "not_found", `Skill "${name}" has no approved version to revoke`);
+    if (input.version && input.version !== current) {
+      throw new ApiError(409, "not_current", `Skill "${name}"'s current version is ${current}, not ${input.version}`);
+    }
+    const entry = this.commit({ actor, type: "skill.revoked", data: { name, version: current, reason: input.reason } });
+    return { name, revoked: current, seq: entry.seq };
+  }
+
+  // An agent, the evolver, puts a skill version forward, with its diff and signals and
+  // no scores: only the evaluator's scoreSkill posts those. It approves nothing: only a
+  // planner's registerSkill does, so the version waits for one.
+  proposeSkill(actor: string, name: string, input: z.output<typeof SkillCandidateSchema>) {
+    if (this.audience) throw sharedOnly("Skills are proposed");
+    checkSkillName(name);
+    if (input.version === input.parent) throw new ApiError(422, "same_version", "A candidate must differ from its parent");
+    const entry = this.commit({ actor, type: "skill.proposed", data: { name, ...input } });
+    return { name, ...input, seq: entry.seq, approved: this.state.skills.get(name) === input.version };
   }
 
   // Content is removed from the shared record or, given their audience, from one
@@ -1252,11 +1363,32 @@ export class Service {
 
   // An Escalation comes only from a planner's ping, never from POST .../activity.
   recordActivity(actor: string, studyId: string, activity: Activity | Escalation): Entry {
-    this.study(studyId);
+    const study = this.study(studyId);
     if (activity.kind === "reading" && !this.state.contexts.has(activity.contextId)) {
       throw new ApiError(422, "unknown_source", `No context "${activity.contextId}"`);
     }
+    if (activity.kind === "computer.action" && (activity.write || activity.confirm) && !activity.outcome) {
+      return this.commit({ actor, type: "activity", studyId, data: { ...activity, decision: this.authorization(study, activity.app, activity.write) } });
+    }
     return this.commit({ actor, type: "activity", studyId, data: activity });
+  }
+
+  // The log position of a planner's decision in the study that authorises this write in
+  // this app, or any write in it when none is named, and hasn't been used by a write:
+  // the oldest such. Each authorises one write. Only the shared record holds planners'
+  // decisions, so a visitor's sandbox never writes to an agency system.
+  private authorization(study: Study, app: string, action: string | undefined): number {
+    if (this.audience) throw sharedOnly("Writes to agency systems are made");
+    for (const [seq, authorization] of study.authorizations) {
+      if (authorization.app === app && (action === undefined || authorization.action === action) && authorization.usedBy === undefined) return seq;
+    }
+    const what = action ?? "a write";
+    throw new ApiError(
+      403,
+      "needs_decision",
+      `No planner's decision in study ${study.id} authorises ${what} in ${app}, or each one that did was used. ` +
+        `A planner records one with POST /v1/studies/${study.id}/decisions and authorizes: { app: "${app}", action: "${action ?? "<the write>"}" }`,
+    );
   }
 
   // --- Reads ---------------------------------------------------------------

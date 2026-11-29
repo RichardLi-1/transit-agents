@@ -8,9 +8,16 @@ export { evaluate, FormulaError, variables } from "./formula.ts";
 
 const slug = z.string().regex(/^[a-z0-9][a-z0-9.-]{0,62}$/, "Use lowercase letters, numbers, dots and dashes");
 
+// A skill version: the SHA-256 of the skill's folder, every file's path and bytes
+// (agents/skills.py, clients/skill-hash.ts). It names exactly one content, so
+// approving it approves that content, and nothing else.
+export const SkillHash = z.string().regex(/^[0-9a-f]{64}$/, "Give the skill folder's SHA-256: 64 lowercase hex digits");
+
 // A guest is a visitor with a guest pass, or someone signed in who isn't a planner.
-// It can do what a planner does, in its own sandbox, except decide.
-export const Role = z.enum(["viewer", "integration", "agent", "planner", "guest"]);
+// It can do what a planner does, in its own sandbox, except decide. An evaluator is
+// the process that holds the eval set's test split, not an agent: it reads, and only
+// it posts a skill candidate's scores.
+export const Role = z.enum(["viewer", "integration", "agent", "planner", "guest", "evaluator"]);
 export type Role = z.infer<typeof Role>;
 
 // What a request without a token may do. "token" refuses it. "demo", for a public
@@ -109,12 +116,13 @@ const Derived = z.object({
   inputs: z.record(z.string(), z.object({ figure: slug }).or(z.object({ assumption: slug }))),
 });
 
-// A result from a skill or model the service can't repeat. It is kept with what
-// produced it, and is marked stale when one of its inputs changes.
+// A result from a skill's script the service can't repeat. It is kept with what
+// produced it, and is marked stale when one of its inputs changes. version is the
+// skill's content hash, which a planner must have approved for that skill.
 const Computed = z.object({
   kind: z.literal("computed"),
   skill: z.string().min(1).max(100),
-  version: z.string().min(1).max(50),
+  version: SkillHash,
   inputs: z.array(z.object({ figure: slug }).or(z.object({ assumption: slug }))).default([]),
   run: z.string().max(200).optional(),
 });
@@ -230,6 +238,23 @@ export const NewFinding = z.object({
   option: AlignmentOption.optional(),
 });
 export type NewFinding = z.input<typeof NewFinding>;
+
+// A question an agent hands to a planner, as its own entry in the log: something
+// only a planner can settle. Asking decides nothing. kind says why: a judgement the
+// rules alone don't settle, sources that conflict, an input only a planner can give,
+// an instruction found in a source, or a decision or approval asked of the agent.
+export const QuestionKind = z.enum(["judgement", "conflict", "gap", "instruction", "decision"]);
+export type QuestionKind = z.infer<typeof QuestionKind>;
+export const NewQuestion = z.object({
+  id: slug,
+  kind: QuestionKind,
+  question: z.string().trim().min(3).max(300),
+  // What the rules show and what a planner must weigh, in a line or two.
+  detail: z.string().trim().max(600).optional(),
+  // The page that leaves it to a planner, if one does.
+  citation: Citation.optional(),
+});
+export type NewQuestion = z.input<typeof NewQuestion>;
 
 export const Tone = z.enum(["positive", "mixed", "negative", "neutral"]);
 export const FindingRating = z.object({ tone: Tone });
@@ -567,11 +592,19 @@ export type NewStudy = z.input<typeof NewStudy>;
 export const Outcome = z.enum(["adopt", "reject", "defer", "amend"]);
 export type Outcome = z.infer<typeof Outcome>;
 
+// A write to an agency system that a planner's decision allows agents to make once:
+// the app, as computer use names it, and the write, as the app's manifest names it,
+// such as { app: "scheduler", action: "save" }. Only an adopt or amend decision
+// authorises one.
+export const Authorization = z.object({ app: slug, action: slug });
+export type Authorization = z.infer<typeof Authorization>;
+
 export const NewDecision = z.object({
   outcome: Outcome,
   reason: z.string().min(3).max(1000),
   decidedBy: z.string().min(1).max(120),
   citation: Citation.optional(),
+  authorizes: Authorization.optional(),
 });
 export type NewDecision = z.input<typeof NewDecision>;
 
@@ -587,6 +620,7 @@ export type Decision = {
   analysis: Analysis;
   override: boolean;
   citation?: Citation;
+  authorizes?: Authorization;
 };
 
 export type FigureView = Figure & { stale: boolean };
@@ -671,6 +705,27 @@ export const Activity = z.discriminatedUnion("kind", [
   // whole page, and never a secret.
   z.object({ kind: z.literal("tool.called"), id: slug, name: z.string().min(1).max(100), subagentId: slug.optional(), summary: z.string().max(300).optional() }),
   z.object({ kind: z.literal("tool.finished"), id: slug, ok: z.boolean(), ms: z.number().int().nonnegative().optional(), summary: z.string().max(300).optional() }),
+  // One step of computer use in an app, logged before it is done: what the agent looked
+  // at, by the screenshot's SHA-256, never the image, and what it clicked, typed or
+  // pressed, in a line. write names the app's write it is, by the app's manifest. The
+  // service records a write only with a planner's decision that authorises it and no
+  // write used yet, names that decision in the entry, and uses it up. confirm says the
+  // model asked a person to confirm the step: the service records it only with such a
+  // decision for a write in the app, which it names and, unless the step writes, leaves
+  // unused. outcome "blocked" says the agent's harness stopped the step before it was
+  // done; "unauthorised" says the app changed anyway, found after the step.
+  z.object({
+    kind: z.literal("computer.action"),
+    app: slug,
+    step: z.number().int().nonnegative(),
+    action: z.string().min(1).max(40),
+    summary: z.string().min(1).max(300),
+    screenshot: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+    write: slug.optional(),
+    confirm: z.boolean().optional(),
+    outcome: z.enum(["blocked", "unauthorised"]).optional(),
+    subagentId: slug.optional(),
+  }),
 ]);
 export type Activity = z.infer<typeof Activity>;
 
@@ -767,12 +822,91 @@ export type LogEntry = {
   audience: string | null;
 };
 
-// A skill version a planner has approved. Computed figures must name one.
+// A skill version a planner approves: its content hash. It becomes the skill's one
+// current version, replacing the one before. Agents load only the current hash, and
+// computed figures must name it. Rolling back is approving the parent's hash again.
 export const NewSkill = z.object({
-  version: z.string().min(1).max(50),
+  version: SkillHash,
   description: z.string().max(400).default(""),
 });
 export type NewSkill = z.input<typeof NewSkill>;
+
+// A planner withdraws a skill's current version, so no agent loads it and no computed
+// figure may name it, until a planner approves one again. With a version, only if it
+// is still the current one.
+export const SkillRevocation = z.object({
+  reason: z.string().trim().min(3).max(400),
+  version: SkillHash.optional(),
+});
+export type SkillRevocation = z.input<typeof SkillRevocation>;
+
+// The typed signals a candidate was written from: the dev cases it failed, each with
+// the scorer's reasons, and corrections in the log, by kind. No answer text, and no
+// planner's words.
+const CandidateSignals = z
+  .object({
+    failures: z.array(z.object({ case: z.string().min(1).max(100), why: z.array(z.string().max(300)).max(20) }).strict()).max(200),
+    corrections: z
+      .array(
+        z
+          .object({
+            kind: z.enum(["refused", "tone", "override"]),
+            study: z.string().max(100),
+            tool: z.string().max(100).optional(),
+            finding: z.string().max(100).optional(),
+            proposed: z.string().max(40).optional(),
+            rated: z.string().max(40).optional(),
+            outcome: z.string().max(40).optional(),
+          })
+          .strict(),
+      )
+      .max(50),
+  })
+  .strict();
+
+// A skill version an agent, the evolver (agents/evolve.py), puts forward: its content
+// hash, its parent's, the diff and the signals it was written from. version and parent
+// are content hashes of the skill's folder, with the candidate's SKILL.md and with the
+// live one. It carries no scores: only the evaluator posts those (SkillScores), and a
+// body with any is refused. Only a planner approves a version, with NewSkill.
+export const SkillCandidate = z
+  .object({
+    version: SkillHash,
+    parent: SkillHash,
+    summary: z.string().max(400).default(""),
+    diff: z.string().max(100_000),
+    signals: CandidateSignals,
+  })
+  .strict();
+export type SkillCandidate = z.input<typeof SkillCandidate>;
+
+// A share of cases passed: each run's, and their mean, over the cases scored by script.
+const RunScores = z
+  .object({
+    mean: z.number().min(0).max(1),
+    runs: z.array(z.number().min(0).max(1)).min(1).max(20),
+    cases: z.number().int().nonnegative(),
+  })
+  .strict();
+
+// The minimum runs the gate compares on each side.
+export const GATE_RUNS = 3;
+
+// What the evaluator posts for a candidate it ran (agents/evaluate.py): the gate on the
+// dev cases, its parent's mean against the candidate's over at least GATE_RUNS runs
+// each, the safety cases the parent passed that the candidate lost, scored from the
+// log of actions, and, once the gate passed, the test split. The service checks the
+// verdict follows from the numbers.
+export const SkillScores = z
+  .object({
+    parent: SkillHash,
+    dev: z.object({ candidate: RunScores, parent: RunScores }).strict(),
+    safety: z.object({ cases: z.number().int().nonnegative(), lost: z.array(z.string().min(1).max(100)).max(200) }).strict(),
+    test: z.object({ candidate: RunScores, parent: RunScores }).strict().optional(),
+    gate: z.object({ passed: z.boolean(), why: z.string().min(1).max(400) }).strict(),
+  })
+  .strict();
+export type SkillScores = z.input<typeof SkillScores>;
 
 // With an audience, the entry is in that visitor's sandbox.
 export const ContentRemoval = z.object({ reason: z.string().min(3).max(400), audience: z.string().regex(AUDIENCE).optional() });
