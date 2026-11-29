@@ -37,7 +37,7 @@
         <li><span class="n" aria-hidden="true">03</span><a href="#use">How agents use it</a></li>
         <li><span class="n" aria-hidden="true">04</span><a href="#honest">Keeping agents honest</a></li>
         <li><span class="n" aria-hidden="true">05</span><a href="#results">Results</a></li>
-        <li><span class="n" aria-hidden="true">06</span><a href="#limits">Limits and next steps</a></li>
+        <li><span class="n" aria-hidden="true">06</span><a href="#limits">Limits</a></li>
       </ol>
     </nav>
 
@@ -278,18 +278,16 @@
         </table>
       </div>
 
-      <p>The two misses were judgement calls: one answered where it should have handed the case to a planner, and one flagged where it should have refused. <strong>Precision is the weak spot</strong>: agents cite more pages than the answer key expects. A full run of the held-out test set, on the local Qwen model, is next.</p>
+      <p>The two misses were judgement calls: one answered where it should have handed the case to a planner, and one flagged where it should have refused. <strong>Precision is the weak spot</strong>: agents cite more pages than the answer key expects.</p>
 
-      <h2 id="limits"><span class="n" aria-hidden="true">06</span>Limits and next steps</h2>
+      <h2 id="limits"><span class="n" aria-hidden="true">06</span>Limits</h2>
 
       <ul>
         <li><strong>A match proves the words, not the meaning.</strong> The check can't tell a 2024 count standing in for 2026. That's why planners rate every finding.</li>
         <li><strong>Tables are the hard part.</strong> They need a looser rule, and still a person's look.</li>
         <li><strong>Few documents say why.</strong> A good test case needs a proposal's inputs, results, decision and reason. Only the TTC's 2026 plan has all four for every proposal.</li>
-        <li><strong>Licences come first.</strong> PermitAI's documents are public domain; Canadian ones can't be assumed free to share, so we publish page references and links for now.</li>
+        <li><strong>Licences come first.</strong> PermitAI's documents are public domain; Canadian ones can't be assumed free to share, so the records carry page references and links.</li>
       </ul>
-
-      <p><strong>Next:</strong> run the held-out test set, add the TTC's 2024 and 2025 plans, and seal predictions for the 2027 plan before the TTC publishes it.</p>
 
       <p class="more">More: <a href="https://github.com/RichardLi-1/transit-agents/blob/feature/agents-at-centre/docs/benchmark.md">the full plan, with sources</a>, <a href="https://github.com/RichardLi-1/transit-agents/blob/feature/agents-at-centre/services/api/src/citations.ts">the check's code</a>, and <a href="/docs/">how the agents work</a>.</p>
 
