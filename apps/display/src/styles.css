@@ -452,10 +452,17 @@ a {
   padding: 14px 0 10px;
 }
 
-.rail .brand {
+.rail .brand-link {
   flex: none;
-  margin-bottom: 14px;
+  display: grid;
+  margin: -4px 0 10px;
+  padding: 4px;
+  border-radius: 12px;
   color: var(--ink);
+}
+
+.rail .brand-link:hover {
+  background: var(--hover);
 }
 
 .rail-foot {
@@ -4531,7 +4538,7 @@ input[type="range"] {
     border-width: 1px 0 0;
   }
 
-  .rail .brand {
+  .rail .brand-link {
     display: none;
   }
 

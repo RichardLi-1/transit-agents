@@ -1,7 +1,7 @@
-// The slim rail down the app's left edge: the app's mark, then what belongs to the
-// app rather than a study: notifications, spend, the system page, the docs, settings
-// and the account. The studies are a menu on the study's name. Up and down move
-// along the rail; a menu closes on Escape, giving focus back.
+// The slim rail down the app's left edge: the app's mark, which goes to the landing
+// page, then what belongs to the app rather than a study: notifications, spend, the
+// docs, settings and the account. The studies are a menu on the study's name. Up and
+// down move along the rail; a menu closes on Escape, giving focus back.
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ModelChoices } from "@transit-agents/contracts";
@@ -21,13 +21,15 @@ type Props = {
 const ITEMS = ".rail-item";
 
 // The app's mark, the icon's line with a stop at each end, in the words' colour:
-// the line's own colour belongs to the map.
+// the line's own colour belongs to the map. It goes to the landing page.
 const BrandMark = () => (
-  <svg class="brand" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
-    <path d="M8.400 25.300h7L26.900 13.800v-3.700" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" />
-    <circle cx="5.100" cy="25.300" r="3.300" fill="none" stroke="currentColor" stroke-width="2.800" />
-    <circle cx="26.900" cy="6.800" r="3.300" fill="none" stroke="currentColor" stroke-width="2.800" />
-  </svg>
+  <a class="brand-link" href="/" aria-label="Transit Agents">
+    <svg class="brand" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+      <path d="M8.400 25.300h7L26.900 13.800v-3.700" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" />
+      <circle cx="5.100" cy="25.300" r="3.300" fill="none" stroke="currentColor" stroke-width="2.800" />
+      <circle cx="26.900" cy="6.800" r="3.300" fill="none" stroke="currentColor" stroke-width="2.800" />
+    </svg>
+  </a>
 );
 
 const APPEARANCE: [ThemeChoice, string][] = [
@@ -167,10 +169,6 @@ export function Rail({ session, testBuild, notices }: Props) {
         <a class="rail-item" href="/spend/">
           <LineIcon name="spend" />
           <span class="rail-label">Spend</span>
-        </a>
-        <a class="rail-item" href="/system/">
-          <LineIcon name="system" />
-          <span class="rail-label">System</span>
         </a>
         <a class="rail-item" href="/docs/">
           <LineIcon name="docs" />
