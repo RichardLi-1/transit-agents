@@ -236,7 +236,7 @@
       <dl class="figures">
         <div class="pane"><dt>Real citations accepted</dt><dd>49/49</dd></div>
         <div class="pane"><dt>Broken citations refused</dt><dd>99.2%</dd></div>
-        <div class="pane"><dt>Check's unit tests passed</dt><dd>37/37</dd></div>
+        <div class="pane"><dt>Check's unit tests passed</dt><dd>38/38</dd></div>
         <div class="pane"><dt>Early agent run passed</dt><dd>15/17</dd></div>
       </dl>
 
@@ -259,7 +259,7 @@
         </table>
       </div>
 
-      <p><strong>The two that got through were right to:</strong> the same words really are two pages on, once in a sentence that ends every proposal and once in a cost table printed twice. Testing also found <strong>one real bug</strong>: the check reads a bracketed year as an accounting negative, so a figure quoting “$18.79 (2021 $)” would be refused as +18.79 and accepted as −18.79. No study is affected, since that quote backs a rule, and rules aren't value-checked.</p>
+      <p><strong>The two that got through were right to:</strong> the same words really are two pages on, once in a sentence that ends every proposal and once in a cost table printed twice. Testing also found <strong>one real bug, now fixed</strong>: the check read a bracketed year as an accounting negative, so a figure quoting “$18.79 (2021 $)” would have been refused as +18.79 and accepted as −18.79. Brackets now mean negative only around a number alone, as in “(610)”. No study was affected: that quote backs a rule, and rules aren't value-checked.</p>
 
       <h3>The agents</h3>
       <p>An early run on November 10, 2026, of <strong>one development case per skill</strong>, on Gemini 3.6 Flash.<sup><a href="#fn4" id="r4">4</a></sup> One case is scored by a rubric instead, which leaves 17:</p>
@@ -289,7 +289,7 @@
         <li><strong>Licences come first.</strong> PermitAI's documents are public domain; Canadian ones can't be assumed free to share, so we publish page references and links for now.</li>
       </ul>
 
-      <p><strong>Next:</strong> fix the bracketed-year bug, run the held-out test set, add the TTC's 2024 and 2025 plans, and seal predictions for the 2027 plan before the TTC publishes it.</p>
+      <p><strong>Next:</strong> run the held-out test set, add the TTC's 2024 and 2025 plans, and seal predictions for the 2027 plan before the TTC publishes it.</p>
 
       <p class="more">More: <a href="https://github.com/RichardLi-1/transit-agents/blob/feature/agents-at-centre/docs/benchmark.md">the full plan, with sources</a>, <a href="https://github.com/RichardLi-1/transit-agents/blob/feature/agents-at-centre/services/api/src/citations.ts">the check's code</a>, and <a href="/docs/">how the agents work</a>.</p>
 

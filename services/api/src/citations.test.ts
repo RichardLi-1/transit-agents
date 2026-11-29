@@ -99,6 +99,14 @@ describe("checkValue", () => {
     assert.equal(checkValue(75, "Peak Periods 95 50 75 20", "exact").ok, false);
   });
 
+  it("reads brackets as negative only around a number alone, not around a year", () => {
+    assert.deepEqual(checkValue(18.79, "Value of Time $18.79 (2021 $)"), { ok: true });
+    assert.equal(checkValue(-18.79, "Value of Time $18.79 (2021 $)").ok, false);
+    assert.deepEqual(checkValue(6241, "Total Capital Costs $6,241 M (2019)"), { ok: true });
+    assert.deepEqual(checkValue(-610, "net change in customers (610)"), { ok: true });
+    assert.equal(checkValue(610, "net change in customers (610)").ok, false);
+  });
+
   it("reads a hyphen between numbers as a range, not a minus sign", () => {
     assert.deepEqual(checkValue(12, "twelve routes in 2026-2027"), { ok: true });
     assert.deepEqual(checkValue(-10, "the change is -10 minutes"), { ok: true });

@@ -76,9 +76,11 @@ const NUMBER_WORDS: Record<string, number> = {
 
 // Words that mean a figure is negative: a saving, a loss, a reduction, a minus
 // sign, or accounting brackets. A hyphen between two numbers, as in 2026-2027,
-// is a range, not a sign.
+// is a range, not a sign. Accounting brackets hold a number and nothing else, as
+// in (610) or ($1.20): "(2021 $)" names the year of the dollars, and "(2019)" is a
+// year too, so neither is a sign.
 const NEGATIVE_CUE =
-  /\b(decrease[sd]?|reduc(e|ed|es|tion|tions)|saving[s]?|saved|save[sd]?|lose[s]?|lost|loss(es)?|fewer|negative|minus|shorter)\b|\(\s*\$?\d|(?<![\w.])-\s*\$?\d/;
+  /\b(decrease[sd]?|reduc(e|ed|es|tion|tions)|saving[s]?|saved|save[sd]?|lose[s]?|lost|loss(es)?|fewer|negative|minus|shorter)\b|\((?!\s*(?:19|20)\d{2}\s*\))\s*\$?\d[\d,]*(?:\.\d+)?\s*\)|(?<![\w.])-\s*\$?\d/;
 
 function numbersIn(text: string): number[] {
   const plain = text.replace(/(\d),(?=\d{3}\b)/g, "$1");
