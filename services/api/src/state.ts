@@ -51,6 +51,9 @@ export type Study = {
   trial?: { startedOn: string; reviewOn: string };
   watch: string[];
   project: string[];
+  // Who opened it and when: the scripted replay opened the sample studies.
+  openedBy: string;
+  openedAt: string;
   figures: Map<string, Figure>;
   checks: Map<string, Check>;
   findings: Map<string, FindingView & { seq: number }>;
@@ -373,6 +376,8 @@ export function apply(state: State, entry: Entry): void {
         ...opened,
         watch: opened.watch ?? [],
         project: opened.project ?? [],
+        openedBy: entry.actor,
+        openedAt: entry.at,
         figures: new Map(),
         checks: new Map(),
         findings: new Map(),

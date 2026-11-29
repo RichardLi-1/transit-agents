@@ -1284,6 +1284,8 @@ export class Service {
       ...(study.trial ? { trial: study.trial } : {}),
       watch: study.watch,
       project: study.project,
+      openedBy: study.openedBy,
+      openedAt: study.openedAt,
       figures: viewFigures(study, values),
       checks,
       findings,

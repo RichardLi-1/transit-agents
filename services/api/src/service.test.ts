@@ -241,6 +241,14 @@ describe("Service", () => {
     });
   });
 
+  describe("studies", () => {
+    it("say who opened them and when", () => {
+      const { openedBy, openedAt } = service.viewStudy("lawrence");
+      const opened = service.log.since(0).find((entry) => entry.type === "study.opened");
+      assert.deepEqual([openedBy, openedAt], ["agent:lead", opened?.at]);
+    });
+  });
+
   describe("finding quotes", () => {
     it("need a quote that exists", () => {
       const finding = (quote: string) => NewFinding.parse({ id: "f", label: "Survey", text: "Positive", tone: "positive", citation: { contextId: "plan", page: 2, quote } });
