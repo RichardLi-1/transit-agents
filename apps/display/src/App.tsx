@@ -9,6 +9,7 @@ import { Notices } from "./components/Notices.tsx";
 import { QuickLook, type Opened } from "./components/QuickLook.tsx";
 import { Intro } from "./components/Intro.tsx";
 import { Rail } from "./components/Rail.tsx";
+import { Start } from "./components/Start.tsx";
 import { StudyMenu } from "./components/StudyMenu.tsx";
 import { StudyPage } from "./components/StudyPage.tsx";
 import { spatialLayer } from "./spatial.ts";
@@ -20,6 +21,7 @@ import { shownStudy } from "./preview.ts";
 import { reveal } from "./reveal.ts";
 import { canAdd, canCreate, canDecide, canOpen, canPost, isGuest, useSession } from "./session.ts";
 import { Simulator } from "./simulator.ts";
+import { isSample, ownStudies } from "./studies.ts";
 import { useStore } from "./store.ts";
 import { nextTab, TABS, tabFor, type Tab } from "./tabs.ts";
 import { dateToMs } from "./time.ts";
@@ -61,9 +63,6 @@ const number = (value: number) => (value < 0 ? `(−${decimal.format(-value)})` 
 
 const FIRST_REVIEW_DAYS = 365;
 const TEST_BUILD = isTestBuild(location.hostname);
-
-// The study shown first. The others are a pick away, and new work takes the focus.
-const LEAD = "ontario-line-don-mills";
 
 // A phone, as styles.css lays it out: the chat is a tab of the workspace.
 const PHONE = "(max-width: 860px)";
@@ -134,7 +133,11 @@ export function App() {
     () => (created && !store.studies.some((s) => s.id === created.id) ? [...store.studies, created] : store.studies),
     [store.studies, created],
   );
-  const studyId = selected ?? store.focus ?? (studies.find((s) => s.id === LEAD) ?? studies[0])?.id ?? null;
+  // The study picked, else one of the viewer's own: where new work is, or the newest.
+  // A sample shows only when picked: with none of their own, the viewer starts with
+  // New study and the samples.
+  const focused = studies.find((s) => s.id === store.focus);
+  const studyId = selected ?? (focused && !isSample(focused) ? focused.id : null) ?? ownStudies(studies)[0]?.id ?? null;
   const study = studies.find((s) => s.id === studyId) ?? null;
   const shown = useMemo(() => shownStudy(study, preview), [study, preview]);
 
@@ -323,7 +326,7 @@ export function App() {
           <StudyMenu
             studies={studies}
             studyId={studyId}
-            title={shown?.title ?? "Transit Agents"}
+            title={shown?.title ?? "Studies"}
             onSelect={select}
             onNew={canOpen(session?.me ?? null) ? newStudy : undefined}
           />
@@ -363,6 +366,9 @@ export function App() {
         </header>
 
         <section id="panel-study" class="panel study-panel" role="tabpanel" aria-labelledby="tab-study" hidden={current !== "study"}>
+          {!shown && store.loaded && (
+            <Start samples={studies.filter(isSample)} onNew={canOpen(session?.me ?? null) ? newStudy : undefined} onSelect={select} />
+          )}
           {shown && (
             <StudyPage
               study={shown}

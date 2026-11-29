@@ -35,6 +35,8 @@ export type Store = {
   connected: boolean;
   contexts: Context[];
   studies: StudyView[];
+  // The list of studies has come at least once, so an empty one means there are none.
+  loaded: boolean;
   // The rules and values planners set, so a figure can say whether it has a page.
   assumptions: Assumption[];
   // The log's last entry when the display connected: anything after it is new.
@@ -65,6 +67,7 @@ export const initial: Store = {
   connected: false,
   contexts: [],
   studies: [],
+  loaded: false,
   assumptions: [],
   since: null,
   messages: [],
@@ -278,7 +281,7 @@ export function useStore(ready: boolean): Store {
         if (!response.ok) return;
         const studies = (await response.json()) as StudyView[];
         const assumptions = rules?.ok ? ((await rules.json()) as Assumption[]) : undefined;
-        setStore((s) => ({ ...s, studies, assumptions: assumptions ?? s.assumptions }));
+        setStore((s) => ({ ...s, studies, loaded: true, assumptions: assumptions ?? s.assumptions }));
       }, 120);
     };
 
@@ -304,7 +307,11 @@ export function useStore(ready: boolean): Store {
       if (stopped) return;
       const stream = new EventSource(eventsUrl(token, last));
       source = stream;
-      stream.onopen = () => setStore((s) => ({ ...s, connected: true }));
+      stream.onopen = () => {
+        setStore((s) => ({ ...s, connected: true }));
+        // A log with no studies sends no entry to load them for.
+        loadStudies();
+      };
       stream.onerror = () => {
         setStore((s) => ({ ...s, connected: false }));
         // The browser reconnects by itself, unless the service refused the token.
