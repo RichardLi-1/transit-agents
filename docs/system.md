@@ -219,8 +219,11 @@ everything but decide.
 - **Sandbox.** What a visitor does, and what agents do for them, goes into the
   same log, tagged `guest:<id>` (`user:<id>` for someone signed in). Each
   visitor sees the shared record plus their own entries. Everyone else, webhooks included, sees only the shared record. A
-  visitor can't open a study, add context, approve a skill, remove content,
-  take a file down or drop a need. What agents spend for visitors counts in
+  visitor can open a study of their own, which only they and the agents acting
+  for them see, under an id that isn't taken in their view; should the shared
+  record later open one under the same id, theirs gives way to it. A visitor
+  can't add context, approve a skill, remove content, take a file down or drop
+  a need. What agents spend for visitors counts in
   everyone's `GET /v1/usage` total, added up: numbers only, never one
   visitor's apart, nor by study, nor any entry.
 - **Log positions.** Entries are numbered across every sandbox, so the numbers

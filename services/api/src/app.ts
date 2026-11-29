@@ -154,6 +154,8 @@ const planners: Role[] = ["planner"];
 const agents: Role[] = ["agent"];
 // What a planner does that a visitor may also do, in their own sandbox.
 const people: Role[] = ["planner", "guest"];
+// Opening a study: a visitor's goes into their own sandbox.
+const openers: Role[] = [...authors, "guest"];
 // Agents can't create subscriptions: one could otherwise send the log anywhere.
 const integrators: Role[] = ["integration", "planner"];
 
@@ -621,8 +623,8 @@ export function createApp(options: AppOptions) {
     {
       method: "post",
       path: "/v1/studies",
-      summary: "Open a study",
-      roles: authors,
+      summary: "Open a study. A visitor opens one in their own sandbox, which nobody else sees",
+      roles: openers,
       body: NewStudy,
       handler: async (c) => c.json(view(c).openStudy(actorName(c), await bodyOf(c, NewStudy)), 201),
     },

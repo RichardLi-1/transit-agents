@@ -399,8 +399,8 @@ describe("mcp for visitors", () => {
     const { token } = issueGuest(GUEST_SECRET, new Date());
     const guest = await env.connect(token);
     const names = (await guest.listTools()).tools.map((t) => t.name);
-    assert.ok(["get_study", "report_activity", "rate_finding", "accept_figure", "set_rule", "request_engagement_media", "get_budget"].every((name) => names.includes(name)));
-    assert.deepEqual(names.filter((name) => ["record_decision", "record_figure", "add_source", "open_study", "approve_skill", "remove_content"].includes(name)), []);
+    assert.ok(["get_study", "open_study", "report_activity", "rate_finding", "accept_figure", "set_rule", "request_engagement_media", "get_budget"].every((name) => names.includes(name)));
+    assert.deepEqual(names.filter((name) => ["record_decision", "record_figure", "add_source", "approve_skill", "remove_content"].includes(name)), []);
     const decided = await callTool(guest, "record_decision", { studyId: "lawrence", outcome: "adopt", reason: "Passes the tests", decidedBy: "A visitor" });
     assert.equal(textOf(decided), "403 sign_in_required: Only planners decide. Sign in to decide.");
     assert.equal((await callTool(guest, "report_activity", { studyId: "lawrence", kind: "message", text: "Hello" })).isError, undefined);
