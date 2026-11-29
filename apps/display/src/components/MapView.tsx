@@ -19,6 +19,7 @@ import { clockAt, dateToMs, DAY_MS } from "../time.ts";
 import { Basemap } from "./Basemap.tsx";
 import { LineIcon } from "./icons.tsx";
 import { Layers } from "./Layers.tsx";
+import { MapNotes } from "./MapNotes.tsx";
 import { Needs } from "./Needs.tsx";
 import type { Opened } from "./QuickLook.tsx";
 import { currentTheme, onTheme } from "../theme.ts";
@@ -392,6 +393,7 @@ export function MapView({ study, simulator, canCreate, reads, layerVersion, fres
 
   const shownLine = ready && lineKey ? lines.current[lineKey] : undefined;
   const label = describe(study, Boolean(shownLine?.proposed?.length), layers.shown.length);
+  // What the data shown now asks to be credited with; MapNotes lists each once.
   const credits = [
     ...(imagery ? [IMAGERY_CREDIT] : []),
     ...(shownLine?.credit ? [shownLine.credit] : []),
@@ -399,7 +401,7 @@ export function MapView({ study, simulator, canCreate, reads, layerVersion, fres
       const text = creditOf(layer);
       return text && layer.dataset ? [{ text, url: layer.dataset.url }] : [];
     }),
-  ].filter((credit, i, all) => all.findIndex((c) => c.text === credit.text) === i);
+  ];
   const key = study ? LINE_KEYS[study.id] : undefined;
 
   // Back to the study, and focus to the map, as the button goes.
@@ -478,29 +480,7 @@ export function MapView({ study, simulator, canCreate, reads, layerVersion, fres
 
       <div class="map-foot">
         {children}
-        {(key || credits.length > 0) && (
-          <div class="map-notes">
-            {key && study && (
-              <p class="key" style={{ "--line": `#${studyColor(study.line)}` }}>
-                <span>
-                  <span class="swatch" aria-hidden="true" />
-                  <span class="sr-only">Solid line: </span>
-                  {key[0]}
-                </span>
-                <span>
-                  <span class="swatch dashed" aria-hidden="true" />
-                  <span class="sr-only">Dashed line: </span>
-                  {key[1]}
-                </span>
-              </p>
-            )}
-            {credits.map((credit) => (
-              <a key={credit.text} class="credit" href={credit.url} target="_blank" rel="noopener noreferrer">
-                {credit.text}
-              </a>
-            ))}
-          </div>
-        )}
+        <MapNotes legend={key} color={studyColor(study?.line)} credits={credits} />
       </div>
     </div>
   );
