@@ -5,7 +5,7 @@
 // called with. The answer is what stands out.
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
-import { EXECUTIVE, type ModelChoices } from "@transit-agents/contracts";
+import { EXECUTIVE, type Context, type ModelChoices } from "@transit-agents/contracts";
 import { api } from "../api.ts";
 import { spentUsd } from "../money.ts";
 import { withCites } from "../cites.ts";
@@ -57,6 +57,8 @@ type Props = {
   store: Store;
   studyId: string | null;
   canPost: boolean;
+  // Files may be added as context, as the Files tab takes them: never by a visitor.
+  canAdd?: boolean;
   // Who a planner can ping about an answer's executive decision.
   ping: Ping;
   // Opens a cited page, as a figure's source opens.
@@ -314,7 +316,7 @@ function Streamed({ text, ids, onPage, onDone }: { text: string; ids: string[]; 
   );
 }
 
-export function Chat({ store, studyId, canPost, ping, onPage, onSimulator, models }: Props) {
+export function Chat({ store, studyId, canPost, canAdd = false, ping, onPage, onSimulator, models }: Props) {
   const ids = store.contexts.map((context) => context.id);
   const [text, setText] = useState("");
   // Whether the earlier messages show, and the studies the viewer has said something in.
@@ -328,6 +330,11 @@ export function Chat({ store, studyId, canPost, ping, onPage, onSimulator, model
   // The messages this viewer has pinned, theirs alone, and one to scroll to.
   const [pins, setPins] = useState<Pins>(readPins);
   const [jumpTo, setJumpTo] = useState<number | null>(null);
+  // What a file added from the composer says as it's taken in, and its picker.
+  const [said, say] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  // Add context's tip, put away with Escape until the next hover or focus.
+  const [quiet, setQuiet] = useState(false);
   const log = useRef<HTMLDivElement>(null);
   // Whether the log is at its foot, so it follows what comes next.
   const atFoot = useRef(true);
@@ -444,7 +451,7 @@ export function Chat({ store, studyId, canPost, ping, onPage, onSimulator, model
   // showing whole, or the dots, keeps the last message in view, unless the viewer
   // has scrolled up to read. So do the notice and the suggestions, which take room
   // from its foot: the suggestions come back as a run finishes.
-  useLayoutEffect(toFoot, [studyId, notice, working, offered.length, after?.next, after?.look]);
+  useLayoutEffect(toFoot, [studyId, notice, said, working, offered.length, after?.next, after?.look]);
   useEffect(() => {
     const element = log.current;
     if (!element) return;
@@ -476,11 +483,32 @@ export function Chat({ store, studyId, canPost, ping, onPage, onSimulator, model
     if (response?.ok) {
       setAsked((now) => keepAsked(withAsked(now, studyId, trimmed)));
       setShowMore(false);
+      say(null);
       return setNotice(null);
     }
     setText((now) => now || trimmed);
     const reason = response ? ((await refusal(response)) ?? "Not sent. Try again.") : "Not sent: the service can't be reached. Try again.";
     setNotice(unsaid(reason, messages.at(-1)?.text));
+  };
+
+  // Files chosen with Add context go to the service as the Files tab and a file
+  // dropped on the page send them, one at a time, each said as it's taken in.
+  // The line stays until the next message goes; a refusal takes its place.
+  const add = async (files: File[]) => {
+    setNotice(null);
+    for (const file of files) {
+      say(`Adding ${file.name}…`);
+      const form = new FormData();
+      form.set("file", file);
+      const response = await api("/v1/context", { method: "POST", body: form }).catch(() => undefined);
+      if (!response?.ok) {
+        say(null);
+        setNotice(response ? ((await refusal(response)) ?? `${file.name} wasn't added. Try again.`) : "Not added: the service can't be reached. Try again.");
+        continue;
+      }
+      const context = (await response.json()) as Context;
+      say(`Added ${context.title} · ${number.format(context.pageCount)} ${context.pageCount === 1 ? "page" : "pages"}`);
+    }
   };
 
   return (
@@ -677,9 +705,10 @@ export function Chat({ store, studyId, canPost, ping, onPage, onSimulator, model
           </button>
         </div>
       )}
-      {/* Between the log and the form, so its arrival moves nothing but the log's foot. */}
-      <p class="refusal" role="status">
-        {notice}
+      {/* Between the log and the form, so its arrival moves nothing but the log's foot.
+          A refusal comes first; a file being taken in reads as a quieter line. */}
+      <p class={notice || !said ? "refusal" : "refusal ok"} role="status">
+        {notice ?? said}
       </p>
       {usage.calls > 0 && (
         <p class="usage">
@@ -688,7 +717,23 @@ export function Chat({ store, studyId, canPost, ping, onPage, onSimulator, model
         </p>
       )}
       {canPost && (
-        <form onSubmit={send}>
+        <form onSubmit={send} onKeyDown={(event) => event.key === "Escape" && setQuiet(true)}>
+          {canAdd && (
+            // Its name is its tip, shown on hover and on keyboard focus; the tip is for the eye only.
+            <button
+              type="button"
+              class={quiet ? "attach quiet" : "attach"}
+              aria-label="Add context"
+              onClick={() => picker.current?.click()}
+              onMouseEnter={() => setQuiet(false)}
+              onFocus={() => setQuiet(false)}
+            >
+              <LineIcon name="plus" size={20} />
+              <span class="tip" aria-hidden="true">
+                Add context
+              </span>
+            </button>
+          )}
           <input
             type="text"
             value={text}
@@ -700,6 +745,22 @@ export function Chat({ store, studyId, canPost, ping, onPage, onSimulator, model
           <button type="submit" aria-label="Send" disabled={!text.trim() || !studyId || sending}>
             <SendIcon />
           </button>
+          {canAdd && (
+            // The Files tab's picker: any file, as a drop takes any.
+            <input
+              ref={picker}
+              class="sr-only"
+              type="file"
+              multiple
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                const target = event.currentTarget;
+                void add([...(target.files ?? [])]);
+                target.value = "";
+              }}
+            />
+          )}
         </form>
       )}
     </aside>

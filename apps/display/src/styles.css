@@ -3370,6 +3370,10 @@ input[type="range"] {
     outline: 2px solid Highlight;
     outline-offset: 0;
   }
+
+  .chat .tip {
+    border: 1px solid CanvasText;
+  }
 }
 
 .chat button[type="submit"] {
@@ -3387,6 +3391,80 @@ input[type="range"] {
   background: var(--tag);
   color: var(--muted);
   cursor: default;
+}
+
+/* Add context, at the capsule's left: a plain round button, its name in a tip. */
+.chat .attach {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+}
+
+.chat .attach:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.chat .attach:active {
+  background: var(--press);
+}
+
+/* The words start just past the button, not a field's inset away. */
+.chat .attach + input {
+  padding-left: 4px;
+}
+
+/* The tip, as a Mac's: a small solid label over the button, left-aligned with it
+   so the chat's edge never cuts it. It comes after a moment's hover, at once on
+   keyboard focus, and goes at once. */
+.chat .tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 1;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--pane-solid);
+  box-shadow: var(--pane-lift);
+  color: var(--ink);
+  font-size: var(--t-small);
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+@media (hover: hover) {
+  .chat .attach:hover .tip {
+    opacity: 1;
+    transition-delay: 0.5s;
+  }
+}
+
+.chat .attach:focus-visible .tip {
+  opacity: 1;
+}
+
+/* Put away with Escape. */
+.chat .attach.quiet .tip {
+  opacity: 0;
+  transition-delay: 0s;
+}
+
+/* A circle where the browser draws squircles, as the send button is. */
+@supports (corner-shape: squircle) {
+  .chat .attach {
+    corner-shape: round;
+  }
 }
 
 /* A new answer typing out: a thin caret at its end. */
