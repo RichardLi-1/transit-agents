@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Posts · Transit Agents</title>
+<meta name="description" content="Everything written about Transit Agents: a live bus trial case study, how the system is built, its public eval set, and how the agents work.">
+<meta name="theme-color" content="#f2f1ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161618" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="preload" href="/fonts/GoogleSans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<script src="/track.js" defer></script>
+<link rel="stylesheet" href="/docs/docs.css">
+</head>
+<body>
+<header class="top">
+  <nav class="pill" aria-label="Docs">
+    <a href="/docs/">How it works</a>
+    <a href="/docs/posts/" aria-current="page">Posts</a>
+    <a href="/docs/skills/">Skills</a>
+    <a href="/docs/models/">Models<span class="narrow-hide">&nbsp;and evals</span></a>
+    <a class="back" href="/"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19 12H5.5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="narrow-hide">Back to the app</span></a>
+  </nav>
+</header>
+<main class="post paper">
+  <h1 class="paper-title">Posts <span class="serif">Writing about Transit Agents</span></h1>
+
+  <div class="posts">
+    <a class="post-card pane" href="/docs/sources/trial/">
+      <svg class="post-art" viewBox="0 0 320 180" aria-hidden="true">
+        <rect class="pa-tint" width="160" height="180"/>
+        <path class="pa-line" d="M0 120 H90 Q110 120 110 100 V60"/>
+        <path class="pa-line pa-blue" d="M140 180 V90 Q140 60 110 60"/>
+        <rect class="pa-hosp" x="96" y="46" width="28" height="28" rx="7"/><path class="pa-cross" d="M103 60 H117 M110 53 V67"/>
+        <rect class="pa-dark" x="160" width="160" height="180"/>
+        <g class="pa-days"><rect x="184" y="40" width="10" height="10" rx="2"/><rect x="198" y="40" width="10" height="10" rx="2"/><rect x="212" y="40" width="10" height="10" rx="2"/><rect x="226" y="40" width="10" height="10" rx="2"/><rect x="240" y="40" width="10" height="10" rx="2"/><rect x="254" y="40" width="10" height="10" rx="2"/><rect x="268" y="40" width="10" height="10" rx="2"/><rect x="282" y="40" width="10" height="10" rx="2"/></g>
+        <path class="pa-light" d="M180 130 H230 Q240 130 246 120 L262 96 Q268 88 278 88 H300"/>
+      </svg>
+      <div>
+        <p class="post-meta">Case study · Nov 28, 2026 · 4 min</p>
+        <h2>Is the new Sunnybrook bus on time?</h2>
+        <p>The TTC changed two bus routes to reach Sunnybrook Hospital. We check every one of those buses against the timetable, every day.</p>
+      </div>
+    </a>
+
+    <a class="post-card pane" href="/docs/sources/blog/">
+      <svg class="post-art" viewBox="0 0 320 180" aria-hidden="true">
+        <rect class="pa-tint" width="160" height="180"/>
+        <path class="pa-street" d="M40 0 V180 M100 0 V180 M0 50 H160 M0 120 H160"/>
+        <path class="pa-line" d="M0 120 H160"/>
+        <path class="pa-line pa-dash" d="M100 120 V20"/>
+        <rect class="pa-dark" x="160" width="160" height="180"/>
+        <path class="pa-sheet" d="M196 104 L240 80 L292 106 L248 130 Z"/>
+        <path class="pa-sheet" d="M196 96 L240 72 L292 98 L248 122 Z"/>
+        <path class="pa-mark" d="M222 92 L250 77 L262 83 L234 98 Z"/>
+      </svg>
+      <div>
+        <p class="post-meta">Technical post · Nov 28, 2026 · 7 min</p>
+        <h2>Making transit planning AI-ready</h2>
+        <p>The data, tools and tests behind Transit Agents, modelled on PNNL's PermitAI, with benchmark results.</p>
+      </div>
+    </a>
+
+    <a class="post-card pane" href="/docs/evals/">
+      <svg class="post-art" viewBox="0 0 320 180" aria-hidden="true">
+        <rect class="pa-ground" width="320" height="180"/>
+        <g class="pa-cells">
+          <rect x="40" y="40" width="44" height="44" rx="8" class="pa-ink"/><rect x="92" y="40" width="44" height="44" rx="8" class="pa-ink"/><rect x="144" y="40" width="44" height="44" rx="8" class="pa-blue-fill"/><rect x="196" y="40" width="44" height="44" rx="8" class="pa-ink"/><rect x="248" y="40" width="44" height="44" rx="8" class="pa-out"/>
+          <rect x="40" y="96" width="44" height="44" rx="8" class="pa-out"/><rect x="92" y="96" width="44" height="44" rx="8" class="pa-ink"/><rect x="144" y="96" width="44" height="44" rx="8" class="pa-ink"/><rect x="196" y="96" width="44" height="44" rx="8" class="pa-blue-fill"/><rect x="248" y="96" width="44" height="44" rx="8" class="pa-ink"/>
+        </g>
+      </svg>
+      <div>
+        <p class="post-meta">Benchmark · Nov 28, 2026</p>
+        <h2>Transit planning evals</h2>
+        <p>205 public test cases for AI agents doing transit planning work: answer, hand to a planner, say it can't be known, or refuse.</p>
+      </div>
+    </a>
+  </div>
+
+  <h2 class="posts-head">Reference</h2>
+  <ul class="refs">
+    <li><a href="/docs/">How the agents work</a><span>A planner's question, the lead agent, its specialists and skills, and who decides.</span></li>
+    <li><a href="/docs/sources/">How the sources work</a><span>The plans and data the agents read, and how each figure is checked.</span></li>
+    <li><a href="/docs/skills/">Skills</a><span>Every skill the specialists can use, with its eval cases.</span></li>
+    <li><a href="/docs/models/">Models and evals</a><span>Which models run the agents, and how the evals are counted.</span></li>
+  </ul>
+</main>
+</body>
+</html>

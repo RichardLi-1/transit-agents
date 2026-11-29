@@ -1726,6 +1726,124 @@ h3 {
   color: var(--ink);
 }
 
+/* Posts: every write-up as a card with a small picture, then the reference pages. */
+.posts,
+.posts-head,
+.refs {
+  max-width: 1000px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.posts {
+  display: grid;
+  gap: 16px;
+}
+
+.post-card {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+  padding: 14px 28px 14px 14px;
+  border-radius: var(--radius-pane);
+  color: var(--ink);
+  text-decoration: none;
+  transition: transform 0.25s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.25s;
+}
+
+.post-card:hover {
+  transform: translateY(-2px);
+}
+
+.post-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+
+.post-card h2 {
+  margin: 6px 0 8px;
+  font-size: clamp(24px, 2.6vw, 30px);
+  line-height: 1.15;
+}
+
+.post-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.post-card .post-meta {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .post-card {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 12px 12px 20px;
+  }
+
+  .post-card > div {
+    padding: 0 8px;
+  }
+}
+
+.post-art .pa-tint { fill: var(--hero-tint); }
+.post-art .pa-dark { fill: var(--hero-dark); }
+.post-art .pa-street { fill: none; stroke: var(--hero-street); stroke-width: 2; }
+.post-art .pa-line { fill: none; stroke: var(--hero-ink); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+.post-art .pa-blue { stroke: var(--hero-new); }
+.post-art .pa-dash { stroke: var(--hero-new); stroke-dasharray: 2 12; }
+.post-art .pa-hosp { fill: var(--hero-new); }
+.post-art .pa-cross { fill: none; stroke: var(--hero-stop); stroke-width: 4; stroke-linecap: round; }
+.post-art .pa-days rect { fill: var(--hero-top); }
+.post-art .pa-light { fill: none; stroke: var(--hero-top); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+.post-art .pa-sheet { fill: var(--hero-top); stroke: var(--hero-right); stroke-width: 1.5; }
+.post-art .pa-mark { fill: var(--hero-mark); }
+.post-art .pa-ground { fill: var(--inset); }
+.post-art .pa-ink { fill: var(--primary); }
+.post-art .pa-blue-fill { fill: var(--blue); }
+.post-art .pa-out { fill: none; stroke: var(--line); stroke-width: 2; }
+
+.posts-head {
+  margin-top: clamp(48px, 7vw, 72px);
+  margin-bottom: 12px;
+  font-size: clamp(24px, 2.8vw, 30px);
+}
+
+.refs {
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--divider);
+}
+
+.refs li {
+  display: grid;
+  grid-template-columns: 14em minmax(0, 1fr);
+  gap: 4px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.refs a {
+  font-weight: 600;
+}
+
+.refs span {
+  color: var(--muted);
+}
+
+@media (max-width: 560px) {
+  .refs li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Phones -------------------------------------------------------------------- */
 
 @media (max-width: 560px) {
