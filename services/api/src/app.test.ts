@@ -619,6 +619,16 @@ describe("webhooks", () => {
     assert.equal(payload.head.seq, payload.entry.seq);
   });
 
+  it("links a Slack notice to its study in the app", async () => {
+    const { sent, post } = recorder();
+    const { call } = setup({ post });
+    await call("POST", "/v1/studies", "agent-token", STUDY);
+    await call("POST", "/v1/subscriptions", "integration-token", { url: "https://hook.test/x", format: "slack" });
+    await call("POST", "/v1/studies/lawrence/decisions", "planner-token", DECISION);
+    await settle();
+    assert.match(JSON.parse(sent[0]?.body ?? "{}").text, /<https:\/\/example\.test\/app\/#lawrence\|Open>$/);
+  });
+
   it("gives the shared record's head as the witness, which visitors' work doesn't move", async () => {
     let open = () => {};
     const gate = new Promise<void>((resolve) => (open = resolve));
