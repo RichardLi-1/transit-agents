@@ -58,7 +58,7 @@ function useShortcuts() {
   return { on, toggle: () => setOn((value) => !value) };
 }
 
-// What's drawn as it scrolls into view (the diagram's lines, the trial's bars) is
+// What's drawn as it scrolls into view (the diagram's lines, the trial's meters) is
 // marked seen once, and stays drawn. Without a way to watch, it's all drawn at once;
 // with reduced motion, the CSS draws it all from the start.
 function useReveal() {
@@ -457,12 +457,12 @@ function Landing() {
                 <p>The TTC changed two bus routes to reach a hospital. Transit Agents has checked their buses against the timetable every day since November 7, 2026.</p>
                 <More href="/docs/sources/trial/">Read the case study</More>
               </div>
-              <figure class="bars" data-reveal>
+              <figure class="meters" data-reveal>
                 {ON_TIME.map((row) => (
-                  <div class="bar-row" key={row.name}>
-                    <span class="bar-name">{row.name}</span>
-                    <span class="bar-value">{row.value}%</span>
-                    <span class="bar" aria-hidden="true">
+                  <div class="meter-row" key={row.name}>
+                    <span class="meter-name">{row.name}</span>
+                    <span class="meter-value">{row.value}%</span>
+                    <span class="meter" aria-hidden="true">
                       <span style={{ width: `${row.value}%` }} />
                     </span>
                   </div>
