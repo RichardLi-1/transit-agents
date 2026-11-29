@@ -123,8 +123,34 @@ export function App() {
       // Kept for the page only.
     }
   }, []);
-  // The chat is a tab only on a phone. Wider, it's always beside the workspace.
-  const current: Tab = tab === "chat" && !phone ? "study" : tab;
+  // On a phone the chat is a tab. Wider, it's beside the workspace, and its tab is
+  // the chat on its own, filling the workspace, a button on the chat away.
+  const current: Tab = tab;
+  const latest = useRef({ current, phone });
+  latest.current = { current, phone };
+  // The tab the chat on its own goes back to.
+  const back = useRef<Tab>("study");
+  useEffect(() => {
+    if (current !== "chat") back.current = current;
+  }, [current]);
+  // Wider than a phone, the chat grows into the workspace or shrinks back to its
+  // place as one view becomes the other, where the browser can and motion is wanted.
+  const moveTo = useCallback(
+    (next: Tab) => {
+      const { current: from, phone: narrow } = latest.current;
+      const grows = !narrow && (from === "chat") !== (next === "chat");
+      if (!grows || !("startViewTransition" in document) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setTab(next);
+      const root = document.documentElement;
+      root.classList.add("chat-moving");
+      // The new view is taken once the display has drawn it.
+      const transition = document.startViewTransition(() => {
+        setTab(next);
+        return new Promise<void>((resolve) => setTimeout(resolve));
+      });
+      void transition.finished.finally(() => root.classList.remove("chat-moving"));
+    },
+    [setTab],
+  );
   // Off the Map tab the map is the backdrop, blurred and still, so time stops too.
   const ambient = current !== "map";
 
@@ -191,7 +217,7 @@ export function App() {
       const layer = figure ? spatialLayer(figure) : null;
       if (layer) {
         setFocusLayer((now) => ({ id: layer, n: (now?.n ?? 0) + 1 }));
-        return setTab("map");
+        return moveTo("map");
       }
       const response = await api(`/v1/studies/${studyId}/figures/${figureId}/trace`);
       if (!response.ok) return;
@@ -216,7 +242,7 @@ export function App() {
       walk(trace);
       setOpened({ title: trace.label, value: trace.value, unit: trace.unit, by: trace.entry?.actor, formula: written(trace), sources: leaves, steps });
     },
-    [studyId, study],
+    [studyId, study, moveTo],
   );
 
   const openCitation = useCallback((item: CheckView | FindingView) => {
@@ -249,10 +275,10 @@ export function App() {
       if (notice.target.kind === "document") return void window.open(notice.target.url, "_blank", "noopener");
       select(notice.studyId);
       const to = tabFor(notice.target.kind, phone);
-      if (to) setTab(to);
+      if (to) moveTo(to);
       void reveal(notice.target, notice.studyId);
     },
-    [select, phone],
+    [select, phone, moveTo],
   );
 
   const closeQuickLook = useCallback(() => setOpened(null), []);
@@ -276,12 +302,12 @@ export function App() {
     (made: StudyView) => {
       setCreated(made);
       select(made.id);
-      setTab("study");
+      moveTo("study");
       // Focus comes back to the study's name, which is now the new study's.
       opener.current = null;
       setCreating(false);
     },
-    [select, setTab],
+    [select, moveTo],
   );
 
   // The Files tab shows drafts made since this tab first loaded the log, so a new
@@ -315,7 +341,7 @@ export function App() {
     const next = nextTab(visible.map((t) => t.id), current, event.key);
     if (!next) return;
     event.preventDefault();
-    setTab(next);
+    moveTo(next);
     tabs.current?.querySelector<HTMLElement>(`#tab-${next}`)?.focus();
   };
 
@@ -348,8 +374,8 @@ export function App() {
                   class={id === "chat" ? "tab phone-only" : "tab"}
                   aria-selected={current === id}
                   aria-controls={id === "chat" ? "chat" : `panel-${id}`}
-                  tabIndex={current === id ? 0 : -1}
-                  onClick={() => setTab(id)}
+                  tabIndex={(visible.some((t) => t.id === current) ? current : visible[0]?.id) === id ? 0 : -1}
+                  onClick={() => moveTo(id)}
                 >
                   <LineIcon name={icon} size={18} />
                   {label}
@@ -387,7 +413,7 @@ export function App() {
               onCitation={openCitation}
               onLayer={(id) => {
                 setFocusLayer((now) => ({ id, n: (now?.n ?? 0) + 1 }));
-                setTab("map");
+                moveTo("map");
               }}
             />
           )}
@@ -435,6 +461,15 @@ export function App() {
           <Demos onOpen={openDemo} />
         </section>
       </main>
+      <button
+        type="button"
+        class="chat-size"
+        aria-label={current === "chat" ? "Collapse chat" : "Expand chat"}
+        title={current === "chat" ? "Collapse chat" : "Expand chat"}
+        onClick={() => moveTo(current === "chat" ? back.current : "chat")}
+      >
+        <LineIcon name={current === "chat" ? "collapse" : "expand"} size={18} />
+      </button>
       <Chat
         store={store}
         studyId={studyId}

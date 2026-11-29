@@ -2623,6 +2623,94 @@ input[type="range"] {
   font-weight: 500;
 }
 
+/* Expand chat, at the chat's top right corner: the chat on its own, filling the
+   workspace under its title and tabs, as the Chat tab does on a phone. The same
+   button, Collapse chat, puts it back. */
+.chat-size {
+  grid-column: 3;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
+  position: relative;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin: 12px 12px 0 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+}
+
+.chat-size:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+@media (min-width: 861px) {
+  .chat-head {
+    padding-right: 52px;
+  }
+
+  .app[data-tab="chat"] .workspace {
+    grid-column: 2 / 4;
+  }
+
+  /* The chat becomes the workspace's page: no pane of its own, and its column of
+     messages no wider than reads well. */
+  .app[data-tab="chat"] .chat {
+    grid-column: 2 / 4;
+    grid-row: 1;
+    margin-top: var(--head);
+    padding-inline: max(0px, calc((100% - 860px) / 2));
+    border-color: transparent;
+    border-radius: 0 0 var(--radius-pane) var(--radius-pane);
+    background: none;
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .app[data-tab="chat"] .chat-size {
+    grid-column: 2 / 4;
+    margin-top: calc(var(--head) + 12px);
+  }
+}
+
+/* As one view becomes the other, the chat's pane moves and resizes between them,
+   its words held at their size and cut at its edge rather than stretched, while
+   the rest of the app fades across. */
+:root.chat-moving .chat {
+  view-transition-name: chat;
+}
+
+:root.chat-moving .chat-size {
+  view-transition-name: chat-size;
+}
+
+::view-transition-group(chat) {
+  overflow: clip;
+  border-radius: var(--radius-pane);
+}
+
+::view-transition-old(chat),
+::view-transition-new(chat) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: right top;
+}
+
+::view-transition-group(chat),
+::view-transition-group(chat-size),
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.36s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 /* The run at work, or done: a mark and its time. */
 .run-line {
   display: flex;
@@ -4525,7 +4613,8 @@ input[type="range"] {
     border-radius: 0;
   }
 
-  .chat {
+  .chat,
+  .chat-size {
     display: none;
   }
 
