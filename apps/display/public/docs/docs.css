@@ -691,14 +691,6 @@ h3 {
    columns, the contents at the left, a picture in the middle, the facts at the right,
    and the words under the picture. ------------------------------------------- */
 
-@font-face {
-  font-family: "Newsreader";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/Newsreader-latin.woff2") format("woff2");
-}
-
 .paper {
   max-width: 1320px;
 }
@@ -714,11 +706,11 @@ h3 {
   text-wrap: balance;
 }
 
-.paper-title .serif {
+/* The title's second line: the same face, lighter and quieter. */
+.paper-title .sub {
   display: block;
-  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  color: var(--muted);
   font-weight: 400;
-  letter-spacing: -0.015em;
 }
 
 .paper-grid {
@@ -1120,7 +1112,7 @@ h3 {
   margin: 20px 0 22px;
   padding: 4px 0 4px 20px;
   border-left: 3px solid var(--primary);
-  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  font-family: var(--font);
   font-size: 21px;
   line-height: 1.5;
 }
@@ -1359,7 +1351,7 @@ h3 {
 }
 
 .qa .q {
-  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  font-family: var(--font);
   font-size: 20px;
   line-height: 1.4;
 }
@@ -1537,7 +1529,7 @@ h3 {
 .case-card .q,
 .case-list .q {
   margin: 0;
-  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  font-family: var(--font);
   font-size: 20px;
   line-height: 1.35;
 }

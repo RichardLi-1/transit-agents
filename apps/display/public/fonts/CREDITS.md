@@ -17,7 +17,7 @@ axis to 0. Subset and converted to WOFF2 with fontTools' `varLib.instancer` and
 `pyftsubset`. "Google" and "Google Sans" are Google LLC's trademarks; the font is
 named only to say which it is.
 
-The landing page's headings, and the titles of the docs' posts, are set in Newsreader.
+The landing page's headings are set in Newsreader.
 
 - `Newsreader-latin.woff2`: Newsreader, Copyright 2020 The Newsreader Project
   Authors ([github.com/productiontype/Newsreader](https://github.com/productiontype/Newsreader)),
