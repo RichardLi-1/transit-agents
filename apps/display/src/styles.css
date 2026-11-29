@@ -1624,6 +1624,11 @@ a {
   margin-right: 16px;
 }
 
+/* The notes' gap spaces what follows the key, so its last part needs no margin. */
+.key > span:last-child {
+  margin-right: 0;
+}
+
 /* The study line's own colour, the one place off the map it shows. */
 .key .swatch {
   flex: none;
@@ -1637,6 +1642,104 @@ a {
 
 .key .swatch.dashed {
   background: repeating-linear-gradient(90deg, var(--line) 0 6px, transparent 6px 9px);
+}
+
+/* The notes, and their credits unfolded above them: beside the notes' glass, not in
+   it, so the list can blur the map under it. */
+.map-notes-wrap {
+  position: relative;
+}
+
+/* With nothing else to say, the notes are just their i, in a round pane. */
+.map-notes.lone {
+  padding: 4px;
+}
+
+/* The i that unfolds the credits, set into the notes' end, as the zoom buttons are
+   set into theirs: it overhangs the notes' padding, so they stay one line high. */
+.credits-toggle {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin: -3px -10px -3px -8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+}
+
+.map-notes.lone .credits-toggle {
+  margin: 0;
+}
+
+.credits-toggle:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+
+.credits-toggle:active,
+.credits-toggle[aria-expanded="true"] {
+  background: var(--press);
+  color: var(--ink);
+}
+
+/* Every credit, above the notes, each a link to its data's page. */
+.credits-menu {
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: max-content;
+  max-width: min(400px, calc(100vw - 32px));
+}
+
+.credits-menu .head {
+  margin: 0;
+  padding: 8px 12px 4px;
+  color: var(--muted);
+  font-size: var(--t-small);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.credits-menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 2px;
+}
+
+.credits-menu a {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  color: var(--ink);
+  font-size: var(--t-small);
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.credits-menu a:hover {
+  background: var(--hover);
+}
+
+.credits-menu a svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--muted);
+}
+
+/* Forced colours drop the fill that shows the credits unfolded, so an edge does. */
+@media (forced-colors: active) {
+  .credits-toggle[aria-expanded="true"] {
+    border: 1px solid CanvasText;
+  }
 }
 
 /* Engagement needs ------------------------------------------------------ */
