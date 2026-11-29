@@ -69,8 +69,10 @@ function accepts(c: Cited): boolean {
 function swapDigits(value: number): number | undefined {
   const digits = String(Math.abs(value)).split("");
   for (let i = digits.length - 2; i >= 0; i--) {
-    if (/\d/.test(digits[i]) && /\d/.test(digits[i + 1]) && digits[i] !== digits[i + 1]) {
-      [digits[i], digits[i + 1]] = [digits[i + 1], digits[i]];
+    const [a, b] = [digits[i] ?? "", digits[i + 1] ?? ""];
+    if (/\d/.test(a) && /\d/.test(b) && a !== b) {
+      digits[i] = b;
+      digits[i + 1] = a;
       return Math.sign(value || 1) * Number(digits.join(""));
     }
   }
@@ -82,6 +84,7 @@ function reword(quote: string): string | undefined {
   const words = [...quote.matchAll(/\b[A-Za-z]{4,}\b/g)];
   if (!words.length) return undefined;
   const word = words[Math.floor(words.length / 2)];
+  if (!word) return undefined;
   const instead = word[0].toLowerCase() === "about" ? "around" : "about";
   return quote.slice(0, word.index) + instead + quote.slice((word.index ?? 0) + word[0].length);
 }
@@ -97,7 +100,7 @@ function cutNumber(c: Cited): Cited | undefined {
 
 const otherSource = (source: string) => {
   const ids = [...new Set(cited.map((c) => c.source))];
-  return ids[(ids.indexOf(source) + 1) % ids.length];
+  return ids[(ids.indexOf(source) + 1) % ids.length] ?? source;
 };
 
 type Case = { name: string; broken: (c: Cited) => Cited | undefined };
