@@ -503,7 +503,8 @@ a {
   position: relative;
 }
 
-/* A menu off the rail: the studies, or the notifications. */
+/* A menu off the rail: settings, or the notifications. The studies' menu hangs
+   from the study's name instead. */
 .popover,
 .notice-list {
   position: absolute;
@@ -518,10 +519,6 @@ a {
   display: none;
 }
 
-.studies-list {
-  top: -4px;
-  width: 340px;
-}
 
 /* Settings opens upward from the rail's foot, where its button is. */
 .settings {
@@ -562,7 +559,8 @@ a {
   margin-top: 14px;
 }
 
-.settings-field span {
+.settings-field span,
+.field span {
   color: var(--muted);
   font-size: var(--t-small);
   font-weight: 500;
@@ -570,7 +568,8 @@ a {
   text-transform: uppercase;
 }
 
-.settings-field select {
+.settings-field select,
+.field input {
   height: 36px;
   padding: 0 10px 0 14px;
   border: 0;
@@ -582,7 +581,8 @@ a {
   font-size: var(--t-ui);
 }
 
-.settings-field select:focus-visible {
+.settings-field select:focus-visible,
+.field input:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -624,32 +624,69 @@ a {
   outline-offset: 2px;
 }
 
-.studies-list ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* The studies' menu, under the study's name: the viewer's own, New study, then
+   the samples under a small label. The study shown is ticked. */
+.workspace-head .study-menu {
+  top: calc(100% - 6px);
+  left: 18px;
   display: grid;
   gap: 2px;
+  width: min(380px, calc(100% - 36px));
+  max-height: calc(100dvh - 120px);
+  overflow-y: auto;
 }
 
-.studies-list a {
+.study-menu [role^="menuitem"] {
   display: grid;
-  grid-template-columns: 10px 1fr;
+  grid-template-columns: 10px 1fr 16px;
   align-items: start;
   gap: 12px;
+  width: 100%;
   padding: 9px 12px;
+  border: 0;
   border-radius: 14px;
+  background: none;
   color: var(--ink);
-  text-decoration: none;
+  text-align: left;
 }
 
-.studies-list a:hover,
-.studies-list a[aria-current="page"] {
+.study-menu [role^="menuitem"]:hover,
+.study-menu [role^="menuitem"]:focus {
   background: var(--hover);
 }
 
+.study-menu [role^="menuitem"]:focus-visible {
+  outline-offset: -3px;
+}
+
+/* New study: its plus where a study has its swatch. */
+.study-menu .new {
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+  font-weight: 500;
+}
+
+.study-menu .samples {
+  display: grid;
+  gap: 2px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--divider);
+}
+
+.study-menu .samples .label {
+  padding: 4px 12px 2px;
+  color: var(--muted);
+  font-size: var(--t-small);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
 /* The study's line colour: its key, as on the map. */
-.studies-list .swatch {
+.study-menu .swatch {
   width: 10px;
   height: 10px;
   margin-top: 6px;
@@ -657,17 +694,23 @@ a {
   forced-color-adjust: none;
 }
 
-.studies-list .words {
+.study-menu .words {
   display: grid;
 }
 
-.studies-list .name {
+.study-menu .name {
   font-weight: 500;
 }
 
-.studies-list .state {
+.study-menu .state {
   color: var(--muted);
   font-size: var(--t-small);
+}
+
+.study-menu .tick {
+  display: grid;
+  place-items: center;
+  height: 22px;
 }
 
 /* Workspace -------------------------------------------------------------- */
@@ -706,15 +749,48 @@ a {
 
 .workspace-head h1 {
   flex: 1 1 0;
+  display: flex;
   min-width: 0;
   margin: 0;
-  overflow: hidden;
   font-size: var(--t-title);
   font-weight: 500;
   letter-spacing: -0.01em;
   line-height: 1.2;
+}
+
+/* The study's name, which opens the studies' menu: the title as it reads, with a
+   chevron after it, cut short with an ellipsis when it runs long. */
+.study-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+  margin-left: -8px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+}
+
+.study-switch .name {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.study-switch svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.study-switch:hover,
+.study-switch[aria-expanded="true"] {
+  background: var(--hover);
 }
 
 /* The tabs, as a floating glass pill, at the head's right edge on every tab: the
@@ -827,6 +903,17 @@ a {
   border-radius: 999px;
   font-size: 19px;
   line-height: 44px; /* with its 1px rim, the tabs' 46px */
+}
+
+/* In the pill, the name fills it: the pill is what shows it's pressed. */
+.app[data-tab="map"] .study-switch {
+  margin: 0 -12px;
+  padding: 0 12px;
+  border-radius: 999px;
+}
+
+.app[data-tab="map"] .workspace-head .study-menu {
+  left: 0;
 }
 
 /* Study ------------------------------------------------------------------ */
@@ -1083,6 +1170,7 @@ a {
 }
 
 /* The one filled button: ink, with white words. */
+.card-dialog .primary,
 .files-bar .add,
 .decide button,
 .need .create,
@@ -1095,6 +1183,7 @@ a {
   font-weight: 500;
 }
 
+.card-dialog .primary:not([aria-disabled="true"]):hover,
 .files-bar .add:hover,
 .decide button:not([aria-disabled="true"]):hover,
 .need .create:hover,
@@ -3419,8 +3508,9 @@ input[type="range"] {
 /* The opening card ------------------------------------------------------ */
 
 /* What the demo is, the first time the app opens: a card of glass over the app,
-   blurred behind it. */
-.intro {
+   blurred behind it. A dialog with a form, such as New study, is the same card. */
+.intro,
+.card-dialog {
   width: min(460px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   overflow-y: auto;
@@ -3433,14 +3523,16 @@ input[type="range"] {
 }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
-  .intro {
+  .intro,
+  .card-dialog {
     background: var(--glass);
     -webkit-backdrop-filter: var(--frost-menu);
     backdrop-filter: var(--frost-menu);
   }
 }
 
-.intro::backdrop {
+.intro::backdrop,
+.card-dialog::backdrop {
   background: var(--scrim);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
@@ -3527,7 +3619,8 @@ input[type="range"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .intro[open] {
+  .intro[open],
+  .card-dialog[open] {
     animation: intro-in 0.28s ease-out;
   }
 
@@ -3537,6 +3630,66 @@ input[type="range"] {
       transform: translateY(8px) scale(0.98);
     }
   }
+}
+
+/* A dialog's form: its title, labelled fields, and Cancel beside the one filled button. */
+.card-dialog form {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.card-dialog h2 {
+  margin: 0 0 4px;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.field input {
+  height: 40px;
+  padding: 0 14px;
+  font-size: var(--t-text);
+}
+
+.field-error {
+  margin: 0;
+  color: var(--fail-ink);
+  font-size: var(--t-small);
+}
+
+.card-dialog .actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.card-dialog .actions button {
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  font-weight: 500;
+}
+
+.card-dialog .quiet {
+  background: var(--tag);
+}
+
+.card-dialog .quiet:hover {
+  background: var(--press);
+}
+
+.card-dialog .primary[aria-disabled="true"] {
+  background: var(--tag);
+  color: var(--muted);
+  cursor: default;
 }
 
 /* Settings' way back to the opening card. */
@@ -4316,7 +4469,8 @@ input[type="range"] {
     margin: 0 4px;
   }
 
-  /* Menus open up from the rail, across the screen. */
+  /* Menus open up from the rail, across the screen. The studies' menu drops from
+     the study's name. */
   .popover,
   .notice-list {
     position: fixed;
@@ -4324,6 +4478,13 @@ input[type="range"] {
     width: auto;
     max-height: 70vh;
     overflow-y: auto;
+  }
+
+  .workspace-head .study-menu,
+  .app[data-tab="map"] .workspace-head .study-menu {
+    position: absolute;
+    inset: 50px 4px auto 4px;
+    width: auto;
   }
 
   .phone-only {
@@ -4461,6 +4622,8 @@ input[type="range"] {
   .decide select,
   .settings-field select,
   .decide input,
+  .field input,
+  .card-dialog,
   .suggestions button,
   .guide-next button,
   .need .action {
@@ -4638,7 +4801,7 @@ input[type="range"] {
   }
 
   .rail-item,
-  .studies-list a,
+  .study-menu [role^="menuitem"],
   .notice {
     border-radius: 19px;
   }
@@ -4651,7 +4814,10 @@ input[type="range"] {
 
   .segmented .options,
   .segmented label,
-  .studies-list .swatch,
+  .study-menu .swatch,
+  .app[data-tab="map"] .study-switch,
+  .field input,
+  .card-dialog .actions button,
   .tabs,
   .tab,
   .tab .busy-dot,

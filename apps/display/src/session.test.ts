@@ -190,13 +190,13 @@ describe("session", () => {
     assert.equal(canAdd(null) || canPost(null), false);
   });
 
-  it("offers a guest the chat and Create but not deciding, and a planner all three", async () => {
-    const { canCreate, canDecide, canPost, isGuest } = await import("./session.ts");
-    const offers = (role: Role) => [canPost, canCreate, canDecide].map((can) => can({ role, name: "someone" }));
-    assert.deepEqual(offers("guest"), [true, true, false]);
-    assert.deepEqual(offers("planner"), [true, true, true]);
-    for (const role of ["viewer", "integration", "agent"] as const) assert.deepEqual(offers(role).slice(1), [false, false], role);
-    assert.deepEqual([canCreate(null), canDecide(null), isGuest(null)], [false, false, false]);
+  it("offers a guest the chat, Create and New study but not deciding, and a planner all four", async () => {
+    const { canCreate, canDecide, canOpen, canPost, isGuest } = await import("./session.ts");
+    const offers = (role: Role) => [canPost, canCreate, canOpen, canDecide].map((can) => can({ role, name: "someone" }));
+    assert.deepEqual(offers("guest"), [true, true, true, false]);
+    assert.deepEqual(offers("planner"), [true, true, true, true]);
+    for (const role of ["viewer", "integration", "agent"] as const) assert.deepEqual(offers(role).slice(1), [false, false, false], role);
+    assert.deepEqual([canCreate(null), canOpen(null), canDecide(null), isGuest(null)], [false, false, false, false]);
     assert.equal(isGuest({ role: "guest", name: "someone" }), true);
   });
 });

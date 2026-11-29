@@ -4,10 +4,12 @@ import { Chat } from "./components/Chat.tsx";
 import { Files } from "./components/Files.tsx";
 import { LineIcon } from "./components/icons.tsx";
 import { MapView } from "./components/MapView.tsx";
+import { NewStudy } from "./components/NewStudy.tsx";
 import { Notices } from "./components/Notices.tsx";
 import { QuickLook, type Opened } from "./components/QuickLook.tsx";
 import { Intro } from "./components/Intro.tsx";
 import { Rail } from "./components/Rail.tsx";
+import { StudyMenu } from "./components/StudyMenu.tsx";
 import { StudyPage } from "./components/StudyPage.tsx";
 import { spatialLayer } from "./spatial.ts";
 import { TimeBar } from "./components/TimeBar.tsx";
@@ -16,7 +18,7 @@ import { isTestBuild } from "./host.ts";
 import type { Notice } from "./notify.ts";
 import { shownStudy } from "./preview.ts";
 import { reveal } from "./reveal.ts";
-import { canAdd, canCreate, canDecide, canPost, useSession } from "./session.ts";
+import { canAdd, canCreate, canDecide, canOpen, canPost, isGuest, useSession } from "./session.ts";
 import { Simulator } from "./simulator.ts";
 import { useStore } from "./store.ts";
 import { nextTab, TABS, tabFor, type Tab } from "./tabs.ts";
@@ -103,6 +105,11 @@ export function App() {
   const [simulator, setSimulator] = useState<{ src: string; key: number } | null>(null);
   // A layer a figure was measured on, to show on the map; n counts each ask.
   const [focusLayer, setFocusLayer] = useState<{ id: string; n: number } | null>(null);
+  // New study is open, and what focus goes back to after it.
+  const [creating, setCreating] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
+  // The study just opened, until the log's list has it.
+  const [created, setCreated] = useState<StudyView | null>(null);
   const phone = usePhone();
   const tabs = useRef<HTMLDivElement>(null);
 
@@ -123,8 +130,12 @@ export function App() {
     if (current === "sim") setSimulator((now) => now ?? { src: "/simulator/", key: 0 });
   }, [current]);
 
-  const studyId = selected ?? store.focus ?? (store.studies.find((s) => s.id === LEAD) ?? store.studies[0])?.id ?? null;
-  const study = store.studies.find((s) => s.id === studyId) ?? null;
+  const studies = useMemo(
+    () => (created && !store.studies.some((s) => s.id === created.id) ? [...store.studies, created] : store.studies),
+    [store.studies, created],
+  );
+  const studyId = selected ?? store.focus ?? (studies.find((s) => s.id === LEAD) ?? studies[0])?.id ?? null;
+  const study = studies.find((s) => s.id === studyId) ?? null;
   const shown = useMemo(() => shownStudy(study, preview), [study, preview]);
 
   const clock = useMemo(() => new Simulator(), []);
@@ -244,6 +255,27 @@ export function App() {
 
   const closeQuickLook = useCallback(() => setOpened(null), []);
 
+  const newStudy = useCallback((from: HTMLElement) => {
+    opener.current = from;
+    setCreating(true);
+  }, []);
+  const closeNewStudy = useCallback(() => {
+    setCreating(false);
+    const back = opener.current?.isConnected ? opener.current : document.querySelector<HTMLElement>("#study-title button");
+    back?.focus();
+  }, []);
+  const openedStudy = useCallback(
+    (made: StudyView) => {
+      setCreated(made);
+      select(made.id);
+      setTab("study");
+      // Focus comes back to the study's name, which is now the new study's.
+      opener.current = null;
+      setCreating(false);
+    },
+    [select, setTab],
+  );
+
   // The Files tab shows drafts made since this tab first loaded the log, so a new
   // tab starts clean; a reload keeps them. The chat still has every document.
   const [draftsSince, setDraftsSince] = useState<number | null>(() => {
@@ -282,16 +314,19 @@ export function App() {
   return (
     <div class="app" data-tab={current}>
       <Rail
-        studies={store.studies}
-        studyId={studyId}
         session={session}
         testBuild={TEST_BUILD}
-        onSelect={select}
-        notices={<Notices notices={store.heard.notices} studies={store.studies} covered={opened !== null || viewing} onScreen={studyId} onReview={review} />}
+        notices={<Notices notices={store.heard.notices} studies={studies} covered={opened !== null || viewing || creating} onScreen={studyId} onReview={review} />}
       />
       <main class="workspace" aria-labelledby="study-title">
         <header class="workspace-head">
-          <h1 id="study-title">{shown?.title ?? "Transit Agents"}</h1>
+          <StudyMenu
+            studies={studies}
+            studyId={studyId}
+            title={shown?.title ?? "Transit Agents"}
+            onSelect={select}
+            onNew={canOpen(session?.me ?? null) ? newStudy : undefined}
+          />
           <div ref={tabs} class="tabs" role="tablist" aria-label="Views" onKeyDown={onTabKey}>
             {visible.map(({ id, label, icon }) => {
               const busy = id === "files" && store.reading !== null;
@@ -415,6 +450,7 @@ export function App() {
         }}
       />
       <QuickLook opened={opened} contexts={store.contexts} onClose={closeQuickLook} />
+      <NewStudy open={creating} taken={studies.map((s) => s.id)} visitor={isGuest(session?.me ?? null)} onClose={closeNewStudy} onOpened={openedStudy} />
       <Intro />
     </div>
   );
