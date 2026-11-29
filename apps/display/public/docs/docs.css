@@ -43,6 +43,8 @@
   --line: rgba(28, 25, 23, 0.5);
   --edge: rgba(28, 25, 23, 0.2);
   --shade: rgba(28, 25, 23, 0.1);
+  /* A quote marked on its page, as a highlighter would. */
+  --mark: rgba(0, 102, 204, 0.2);
   --font: "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
   --radius-pane: 26px;
@@ -82,6 +84,7 @@
   --line: rgba(255, 255, 255, 0.5);
   --edge: rgba(255, 255, 255, 0.2);
   --shade: rgba(0, 0, 0, 0.45);
+  --mark: rgba(102, 179, 255, 0.3);
   color-scheme: dark;
 }
 
@@ -255,6 +258,20 @@ h2 {
   letter-spacing: -0.02em;
 }
 
+/* A line under the title that says what the page is about. */
+.title:has(+ .intro) {
+  margin-bottom: 20px;
+}
+
+.intro {
+  max-width: 34em;
+  margin: 0 0 clamp(36px, 5vw, 64px);
+  color: var(--muted);
+  font-size: clamp(19px, 2vw, 24px);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
 /* A pane to read on: near-opaque, lit at its top-left edge, lifted off the ground. */
 .pane {
   background: var(--pane);
@@ -403,6 +420,28 @@ h2 {
   opacity: 0;
 }
 
+/* /docs/sources/: the pages behind the one in front, without their own shadows; the
+   page's lines, written from the left; the quote marked; and a refusal's cross. */
+.flow .sheet {
+  filter: none;
+}
+
+.flow .grow {
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+
+.flow .mark {
+  fill: var(--mark);
+}
+
+.flow .cross {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
 /* The steps: a big number, a word, a line or two ------------------------------ */
 
 .steps {
@@ -513,6 +552,11 @@ h2 {
 
 .section:first-of-type {
   margin-top: 0;
+}
+
+/* A section after the steps keeps its distance from them. */
+.steps + .section {
+  margin-top: clamp(64px, 9vw, 112px);
 }
 
 .section > h2 {
@@ -641,6 +685,494 @@ h3 {
   font-size: 22px;
   font-weight: 500;
   letter-spacing: -0.01em;
+}
+
+/* A post: a technical write-up, laid out as a research post: a title over three
+   columns, the contents at the left, a picture in the middle, the facts at the right,
+   and the words under the picture. ------------------------------------------- */
+
+@font-face {
+  font-family: "Newsreader";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/Newsreader-latin.woff2") format("woff2");
+}
+
+.paper {
+  max-width: 1320px;
+}
+
+.paper-title {
+  max-width: 900px;
+  margin: clamp(48px, 8vw, 104px) auto clamp(32px, 5vw, 64px);
+  font-size: clamp(32px, 4.2vw, 52px);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.paper-title .serif {
+  display: block;
+  font-family: "Newsreader", Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+}
+
+.paper-grid {
+  display: grid;
+  grid-template-areas: "hero" "facts" "contents" "body";
+  grid-template-columns: minmax(0, 1fr);
+  gap: 32px;
+}
+
+.paper-hero {
+  grid-area: hero;
+  margin: 0;
+}
+
+.paper-facts {
+  grid-area: facts;
+}
+
+.paper-contents {
+  grid-area: contents;
+}
+
+.paper-grid > article {
+  grid-area: body;
+}
+
+@media (min-width: 1180px) {
+  .paper-grid {
+    grid-template-areas: "contents hero facts" "contents body .";
+    grid-template-columns: 220px minmax(0, 1fr) 220px;
+    gap: 0 48px;
+  }
+
+  .paper-contents {
+    position: sticky;
+    top: 88px;
+    align-self: start;
+  }
+}
+
+/* The contents and the facts: rows between hairlines, small and quiet. */
+.paper-contents ol,
+.paper-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.paper-contents li,
+.paper-facts div {
+  display: grid;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--divider);
+}
+
+.paper-contents li {
+  grid-template-columns: 28px minmax(0, 1fr);
+}
+
+.paper-contents .n {
+  color: var(--muted);
+  font: 13px / 1.55 var(--mono);
+}
+
+.paper-contents a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.paper-contents a:hover {
+  text-decoration: underline;
+}
+
+.paper-facts div {
+  grid-template-columns: 96px minmax(0, 1fr);
+}
+
+.paper-facts dt {
+  font-weight: 500;
+}
+
+.paper-facts dd {
+  margin: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 1179px) {
+  .paper-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    column-gap: 32px;
+  }
+}
+
+/* The picture: pages as a grid on the left, blocks on a dark ground on the right. */
+.paper-hero .hero-box {
+  overflow: hidden;
+  border-radius: 10px;
+  box-shadow: 0 0 0 0.5px var(--hairline);
+}
+
+.paper-hero svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* The picture's own colours: a pale blue map with ink lines, and grey paper on a dark
+   ground. It's for the eye only, so it keeps no text. */
+:root {
+  --hero-tint: #c8dbee;
+  --hero-street: rgba(16, 48, 88, 0.24);
+  --hero-road: rgba(16, 48, 88, 0.42);
+  --hero-ink: #10243d;
+  --hero-stop: #fff;
+  --hero-new: #0055aa;
+  --hero-dark: #2b2926;
+  --hero-top: #ecebe7;
+  --hero-left: #b7b3ac;
+  --hero-right: #858078;
+  --hero-text: rgba(28, 25, 23, 0.26);
+  --hero-quote: #1c1917;
+  --hero-mark: rgba(0, 102, 204, 0.34);
+  --hero-grain: 0.2;
+}
+
+:root[data-theme="dark"] {
+  --hero-tint: #1c3552;
+  --hero-street: rgba(170, 205, 240, 0.2);
+  --hero-road: rgba(170, 205, 240, 0.38);
+  --hero-ink: #d8e9fa;
+  --hero-stop: #1c3552;
+  --hero-new: #66b3ff;
+  --hero-dark: #121110;
+  --hero-top: #d9d7d2;
+  --hero-left: #8f8b84;
+  --hero-right: #615d57;
+  --hero-grain: 0.14;
+}
+
+.hero-art .hero-tint { fill: var(--hero-tint); }
+.hero-art .hero-street { stroke: var(--hero-street); stroke-width: 1.5; }
+.hero-art .hero-road { stroke: var(--hero-road); stroke-width: 4; }
+.hero-art .hero-line { fill: none; stroke: var(--hero-ink); stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; }
+.hero-art .hero-stop { fill: var(--hero-stop); stroke: var(--hero-ink); stroke-width: 3.5; }
+.hero-art .hero-proposed { stroke: var(--hero-new); stroke-width: 8; stroke-linecap: round; }
+.hero-art .hero-new { fill: var(--hero-stop); stroke: var(--hero-new); stroke-width: 4; }
+.hero-art .hero-ring { fill: none; stroke: var(--hero-new); stroke-width: 3; }
+.hero-art .hero-train { fill: var(--hero-stop); stroke: var(--hero-ink); stroke-width: 2.5; }
+.hero-art .hero-dark { fill: var(--hero-dark); }
+.hero-art .hero-top { fill: var(--hero-top); }
+.hero-art .hero-left { fill: var(--hero-left); }
+.hero-art .hero-right { fill: var(--hero-right); }
+.hero-art .hero-text { fill: var(--hero-text); }
+.hero-art .hero-quote { fill: var(--hero-quote); }
+.hero-art .hero-mark { fill: var(--hero-mark); }
+.hero-art .hero-grain { opacity: var(--hero-grain); mix-blend-mode: multiply; }
+
+/* The words of a post. */
+.post article {
+  max-width: 680px;
+  margin: 0 auto;
+  font-size: 18px;
+  line-height: 1.65;
+}
+
+.paper-grid > article {
+  width: 100%;
+  margin-top: clamp(40px, 6vw, 64px);
+}
+
+.highlights {
+  margin: 0 0 8px;
+}
+
+.highlights h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+}
+
+.post article > h2 {
+  margin: clamp(48px, 7vw, 72px) 0 16px;
+  font-size: clamp(26px, 3vw, 32px);
+  line-height: 1.15;
+  scroll-margin-top: 80px;
+}
+
+.post article > h2 .n {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font: 500 14px / 1 var(--mono);
+  letter-spacing: 0;
+}
+
+.post h3 {
+  margin: 32px 0 8px;
+  font-size: 20px;
+}
+
+.post p,
+.post li {
+  text-wrap: pretty;
+}
+
+.post article > p,
+.post article > ul,
+.post article > ol,
+.highlights ul {
+  margin: 0 0 18px;
+}
+
+.post article > ul,
+.post article > ol,
+.highlights ul {
+  padding-left: 1.3em;
+}
+
+.post li + li {
+  margin-top: 8px;
+}
+
+.post li::marker {
+  color: var(--muted);
+}
+
+.post sup {
+  line-height: 0;
+}
+
+.post sup a {
+  padding: 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.post code {
+  padding: 0.12em 0.36em;
+  border-radius: 6px;
+  background: var(--tag);
+  font-size: 0.84em;
+}
+
+/* Code, in an inset that scrolls on its own, so the page never does. */
+.post pre {
+  margin: 20px 0 24px;
+  padding: 18px 20px;
+  overflow-x: auto;
+  border-radius: var(--radius-card);
+  background: var(--inset);
+  box-shadow: inset 0 0 0 1px var(--divider);
+  font: 14px / 1.55 var(--mono);
+  tab-size: 2;
+}
+
+.post pre code {
+  padding: 0;
+  background: none;
+  font: inherit;
+}
+
+/* A diagram, as wide as the words. */
+.post-figure {
+  margin: 28px 0 32px;
+}
+
+.post-figure figcaption {
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  text-align: center;
+}
+
+/* Cards, each with a small picture of its own over a few words. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 12px;
+  margin: 20px 0 28px;
+  padding: 0;
+  list-style: none;
+}
+
+.cards li {
+  margin: 0;
+  padding: 16px 18px 18px;
+  border-radius: var(--radius-card);
+  background: var(--pane);
+  box-shadow: var(--pane-sheen), 0 0 0 0.5px var(--hairline);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* Six to a list go three across. */
+.cards.six {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+}
+
+.post article > .cards {
+  padding-left: 0;
+}
+
+.cards li + li {
+  margin-top: 0;
+}
+
+.cards li > strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 16px;
+}
+
+.cards p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.cards .caught {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.glyph {
+  display: block;
+  width: 64px;
+  height: 48px;
+  margin-bottom: 12px;
+  overflow: visible;
+}
+
+.glyph .gp { fill: var(--pane); stroke: var(--line); stroke-width: 1.5; }
+.glyph .gb { fill: var(--tag); }
+.glyph .gk { fill: var(--line); }
+.glyph .gi { fill: var(--primary); }
+.glyph .gm { fill: var(--mark); }
+.glyph .gl { fill: none; stroke: var(--line); stroke-width: 2; stroke-linecap: round; }
+.glyph .gd { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.glyph .gx { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-linecap: round; }
+.glyph text { fill: var(--ink); font: 600 11px var(--font); }
+.glyph text.big { font-size: 16px; }
+.glyph .on { fill: var(--on-primary); }
+.glyph .gx.on { fill: none; stroke: var(--on-primary); }
+
+/* Each picture assembles as its card scrolls into view, where the browser can tie
+   an animation to scrolling; elsewhere it's simply there. */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .glyph > * {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: glyph-in linear both;
+      animation-timeline: view();
+      animation-range: entry 10% entry 90%;
+    }
+
+    .glyph > :nth-child(2) { animation-range: entry 20% entry 100%; }
+    .glyph > :nth-child(n + 3) { animation-range: entry 30% cover 30%; }
+  }
+}
+
+@keyframes glyph-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.6);
+  }
+}
+
+/* Results: big figures, as on the models page, and a table under them. */
+.post .figures {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 20px 0 8px;
+}
+
+.post .figures dd {
+  font-size: clamp(36px, 4.6vw, 48px);
+}
+
+/* Tables scroll on their own on a phone. */
+.table-wrap {
+  margin: 20px 0 26px;
+  overflow-x: auto;
+}
+
+.post table {
+  width: 100%;
+  min-width: 460px;
+  border-collapse: collapse;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.post th,
+.post td {
+  padding: 12px 14px 12px 0;
+  border-bottom: 1px solid var(--divider);
+  text-align: left;
+  vertical-align: top;
+}
+
+.post thead th {
+  border-bottom-color: var(--hairline);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.post tbody th {
+  font-weight: 500;
+}
+
+.post td {
+  color: var(--muted);
+}
+
+.post td.num,
+.post th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.post td.num strong {
+  color: var(--ink);
+}
+
+.post .more {
+  margin-top: 40px;
+  padding-top: 24px;
+  border-top: 1px solid var(--divider);
+  color: var(--muted);
+}
+
+.footnotes {
+  margin: 32px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.footnotes ol {
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.footnotes li + li {
+  margin-top: 10px;
+}
+
+.footnotes li:target {
+  color: var(--ink);
 }
 
 /* Phones -------------------------------------------------------------------- */

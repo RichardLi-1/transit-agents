@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Making transit planning AI-ready · Transit Agents</title>
+<meta name="description" content="The data, tools and tests that let AI agents work with Ontario's transit plans and open data, modelled on PNNL's PermitAI, with benchmark results.">
+<meta name="theme-color" content="#f2f1ee" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#161618" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/icons/icon-192.png" type="image/png">
+<link rel="preload" href="/fonts/GoogleSans-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
+<script src="/track.js" defer></script>
+<link rel="stylesheet" href="/docs/docs.css">
+<script type="module" src="/docs/sources/hero.js"></script>
+<script type="module" src="/docs/sources/overview.js"></script>
+<script type="module" src="/docs/sources/check.js"></script>
+</head>
+<body>
+<header class="top">
+  <nav class="pill" aria-label="Docs">
+    <a href="/docs/">How it works</a>
+    <a href="/docs/sources/" aria-current="page">Sources</a>
+    <a href="/docs/skills/">Skills</a>
+    <a href="/docs/models/">Models<span class="narrow-hide">&nbsp;and evals</span></a>
+    <a class="back" href="/"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M19 12H5.5M11 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="narrow-hide">Back to the app</span></a>
+  </nav>
+</header>
+<main class="post paper">
+  <h1 class="paper-title">Making transit planning AI-ready: <span class="serif">the data, tools and tests behind Transit Agents</span></h1>
+
+  <div class="paper-grid">
+    <nav class="paper-contents" aria-label="Contents">
+      <ol>
+        <li><span class="n" aria-hidden="true">01</span><a href="#introduction">Introduction</a></li>
+        <li><span class="n" aria-hidden="true">02</span><a href="#built">What we built</a></li>
+        <li><span class="n" aria-hidden="true">03</span><a href="#use">How agents use it</a></li>
+        <li><span class="n" aria-hidden="true">04</span><a href="#honest">Keeping agents honest</a></li>
+        <li><span class="n" aria-hidden="true">05</span><a href="#results">Results</a></li>
+        <li><span class="n" aria-hidden="true">06</span><a href="#limits">Limits and next steps</a></li>
+      </ol>
+    </nav>
+
+    <figure class="paper-hero">
+      <div class="hero-box" id="hero"></div>
+    </figure>
+
+    <dl class="paper-facts">
+      <div><dt>Published</dt><dd><time datetime="2026-11-28">Nov 28, 2026</time></dd></div>
+      <div><dt>Project</dt><dd>Transit Agents</dd></div>
+      <div><dt>Modelled on</dt><dd>PNNL's PermitAI</dd></div>
+      <div><dt>Topics</dt><dd>Agents, open data, evals</dd></div>
+      <div><dt>Reading</dt><dd>7 minutes</dd></div>
+    </dl>
+
+    <article>
+      <section class="highlights" aria-labelledby="highlights">
+        <h2 id="highlights">Highlights</h2>
+        <ul>
+          <li><strong>What it is:</strong> the layer that lets AI agents work with Ontario's transit plans and open data, modelled on PNNL's PermitAI.</li>
+          <li><strong>What's in it:</strong> 10 plans and standards (852 pages), 14 open datasets and the TTC's live feed, behind 57 tools agents call over MCP.</li>
+          <li><strong>What keeps it honest:</strong> the service checks every number an agent records against its source. In our test it <strong>accepted all 49 real citations and refused 257 of 259 broken ones</strong>.</li>
+          <li><strong>How it's tested:</strong> 205 eval cases, some on real TTC decisions with the answer hidden. An early run <strong>passed 15 of 17</strong>.</li>
+          <li><strong>Who decides:</strong> agents do the first pass. Planners make every decision.</li>
+        </ul>
+      </section>
+
+      <h2 id="introduction"><span class="n" aria-hidden="true">01</span>Introduction</h2>
+
+      <p>Transit planning runs on documents and data that <strong>people can read and agents can't</strong>, at least not reliably:</p>
+
+      <ul class="cards">
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gp" x="22" y="2" width="30" height="38" rx="4"/><rect class="gp" x="14" y="7" width="30" height="38" rx="4"/><rect class="gk" x="19" y="14" width="20" height="3" rx="1.5"/><rect class="gk" x="19" y="21" width="14" height="3" rx="1.5"/><rect class="gk" x="19" y="28" width="6" height="3" rx="1.5"/><rect class="gk" x="29" y="28" width="10" height="3" rx="1.5"/><rect class="gk" x="19" y="35" width="17" height="3" rx="1.5"/></svg>
+          <strong>Plans are long PDFs</strong>
+          <p>A 148-page plan, with the numbers that matter in tables that break when copied.</p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gp" x="5" y="7" width="18" height="13" rx="3" transform="rotate(-10 14 13)"/><circle class="gb" cx="45" cy="12" r="8"/><path class="gp" d="M25 42 L34 26 L43 42 Z"/><rect class="gi" x="51" y="30" width="9" height="9" rx="2"/><circle class="gi" cx="13" cy="36" r="3.5"/></svg>
+          <strong>Data is scattered</strong>
+          <p>Routes, census, collisions and cycling data sit in different portals, formats and licences.</p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gd" x="6" y="12" width="52" height="24" rx="12"/><text x="32" y="28" text-anchor="middle">1,6??</text></svg>
+          <strong>Agents guess</strong>
+          <p>Without the source at hand, a model writes a number that sounds right.</p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gp" x="8" y="6" width="10" height="10" rx="2"/><rect class="gb" x="24" y="9" width="30" height="4" rx="2"/><rect class="gp" x="8" y="20" width="10" height="10" rx="2"/><rect class="gb" x="24" y="23" width="22" height="4" rx="2"/><rect class="gp" x="8" y="34" width="10" height="10" rx="2"/><rect class="gb" x="24" y="37" width="26" height="4" rx="2"/></svg>
+          <strong>Nothing to grade against</strong>
+          <p>No benchmark says whether an agent's transit planning work is right.</p>
+        </li>
+      </ul>
+
+      <p>PNNL's PermitAI solved the same problem for U.S. environmental reviews: it turned 120,000+ reviews into a dataset AI can search, then built benchmarks on it.<sup><a href="#fn1" id="r1">1</a></sup> We did the same for transit, much smaller, and added <strong>a check that runs every time an agent records a number</strong>.</p>
+
+      <h2 id="built"><span class="n" aria-hidden="true">02</span>What we built</h2>
+
+      <figure class="post-figure">
+        <div class="stage pane" id="overview">
+          <p class="sr-only">Plans and standards, open data and the live TTC feed go into the service. Agents work through the service's tools, such as search_sources, read_page, route_stops and record_figure, and the service checks every figure. A planner decides, and 205 test cases score the agents.</p>
+          <button type="button" class="replay" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Replay</button>
+        </div>
+        <figcaption>What goes in, what agents work through, and who decides.</figcaption>
+      </figure>
+
+      <p>Four parts, three of them with a PermitAI counterpart:</p>
+
+      <ul class="cards">
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gp" x="16" y="3" width="32" height="42" rx="4"/><rect class="gk" x="22" y="11" width="20" height="3" rx="1.5"/><rect class="gm" x="19" y="17" width="26" height="9" rx="2"/><rect class="gi" x="22" y="20" width="16" height="3" rx="1.5"/><rect class="gk" x="22" y="30" width="18" height="3" rx="1.5"/><rect class="gk" x="22" y="37" width="11" height="3" rx="1.5"/></svg>
+          <strong>Sources</strong>
+          <p>10 plans and standards, <strong>852 pages</strong>, each page kept as text. Like NEPATEC.</p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gp" x="6" y="5" width="52" height="38" rx="7"/><path class="gl" d="M13 35 C24 30 26 15 37 18 S50 12 52 11"/><circle class="gi" cx="13" cy="35" r="3.5"/><circle class="gi" cx="37" cy="18" r="3.5"/><circle class="gi" cx="52" cy="11" r="3.5"/></svg>
+          <strong>Open data</strong>
+          <p><strong>14 datasets</strong>, each with its publisher, licence and date, and the TTC's live feed.</p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gb" x="6" y="6" width="52" height="10" rx="5"/><rect class="gi" x="6" y="19" width="38" height="10" rx="5"/><rect class="gb" x="6" y="32" width="46" height="10" rx="5"/></svg>
+          <strong>Tools</strong>
+          <p><strong>57 tools</strong> over MCP, 48 of them for agents. Like PermitAI's SearchNEPA.</p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gi" x="8" y="6" width="10" height="10" rx="2"/><path class="gx on" d="M10.5 11 l2 2 l3.5 -4"/><rect class="gb" x="24" y="9" width="30" height="4" rx="2"/><rect class="gi" x="8" y="20" width="10" height="10" rx="2"/><path class="gx on" d="M10.5 25 l2 2 l3.5 -4"/><rect class="gb" x="24" y="23" width="22" height="4" rx="2"/><rect class="gp" x="8" y="34" width="10" height="10" rx="2"/><rect class="gb" x="24" y="37" width="26" height="4" rx="2"/></svg>
+          <strong>Tests</strong>
+          <p><strong>205 cases</strong>, scored by skill. Like NEPAQuAD and DraftNEPABench.</p>
+        </li>
+      </ul>
+
+      <p><strong>How a plan becomes a source.</strong> A script reads each PDF with <code>pdftotext -layout</code>, which keeps table rows in place, and stores every page as its own text. Each cited page is also saved as an image with the quote's position marked, so a planner sees the words highlighted on the real page. The ten reports are listed in the notes.<sup><a href="#fn2" id="r2">2</a></sup></p>
+
+      <h2 id="use"><span class="n" aria-hidden="true">03</span>How agents use it</h2>
+
+      <p>Agents connect over MCP and work in a loop: <strong>find, read, record, and hear back at once</strong> if something's wrong.</p>
+
+      <div class="table-wrap" tabindex="0" role="region" aria-label="The tools agents use most">
+        <table>
+          <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>search_sources</code></th><td>Finds the pages that mention something, among all 852, in one call</td></tr>
+            <tr><th scope="row"><code>read_page</code></th><td>Returns a page's exact text, to quote from</td></tr>
+            <tr><th scope="row"><code>route_stops</code>, <code>buffer</code>, <code>overlay</code></th><td>Map work on the open datasets, run by the service, never by the model</td></tr>
+            <tr><th scope="row"><code>record_figure</code></th><td>Adds a number to the study, with what backs it, and checks it</td></tr>
+            <tr><th scope="row"><code>trace_figure</code></th><td>Follows a number back through everything it depends on to its pages</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <ul>
+        <li><strong>Search built for plans.</strong> SQLite full-text search ranked by BM25. Words of four letters or more match by prefix, so “riders” finds “ridership”; numbers must match exactly. The end of the page before counts a little, since a proposal's figures often sit a page after its name.</li>
+        <li><strong>Errors that teach.</strong> A refused number comes back with a code and a reason, such as <code>quote_not_found</code>, and the agent reads again.</li>
+        <li><strong>No arithmetic in the model.</strong> A derived number names a formula and its inputs, and the service works it out.</li>
+        <li><strong>Roles.</strong> Agents get 48 of the 57 tools. Deciding, rating findings and setting rules are for planners only.</li>
+      </ul>
+
+      <h2 id="honest"><span class="n" aria-hidden="true">04</span>Keeping agents honest</h2>
+
+      <p>Agents get numbers wrong in six predictable ways. <strong>Asking the model to “cite its sources” fixes none of them</strong>: a model that makes up a number can make up a quote too. So the service checks, and refuses each:</p>
+
+      <ul class="cards six">
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gd" x="38" y="4" width="22" height="28" rx="3"/><path class="gd" d="M24 38 C32 38 38 36 42 32"/><rect class="gi" x="4" y="32" width="22" height="12" rx="6"/></svg>
+          <strong>Made up</strong>
+          <p>A number with no page that says it.</p>
+          <p class="caught"><code>quote_not_found</code></p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gp" x="4" y="4" width="22" height="30" rx="3"/><rect class="gm" x="7" y="14" width="16" height="7" rx="2"/><rect class="gp" x="38" y="4" width="22" height="30" rx="3"/><path class="gl" d="M33 42 C42 42 47 39 49 35"/><rect class="gi" x="18" y="37" width="16" height="9" rx="4.5"/></svg>
+          <strong>Misplaced</strong>
+          <p>A real quote, cited to the wrong page or report.</p>
+          <p class="caught"><code>quote_not_found</code></p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gm" x="6" y="6" width="52" height="15" rx="4"/><text x="32" y="17.5" text-anchor="middle">1,680</text><rect class="gp" x="6" y="27" width="52" height="15" rx="7.5"/><text x="32" y="38.5" text-anchor="middle">1,860</text></svg>
+          <strong>Swapped</strong>
+          <p>A real quote backing a different number.</p>
+          <p class="caught"><code>value_not_in_quote</code></p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><circle class="gp" cx="16" cy="24" r="12"/><text x="16" y="28" text-anchor="middle" class="big">−</text><path class="gl" d="M31 20 h6 m-2 -3 l3 3 l-3 3 M37 28 h-6 m2 3 l-3 -3 l3 -3"/><circle class="gi" cx="48" cy="24" r="12"/><text class="on big" x="48" y="28.5" text-anchor="middle">+</text></svg>
+          <strong>Flipped</strong>
+          <p>“A decrease of 610” recorded as +610.</p>
+          <p class="caught"><code>value_not_in_quote</code></p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><circle class="gi" cx="13" cy="24" r="7"/><rect class="gp" x="38" y="8" width="20" height="28" rx="3"/><path class="gl" d="M20 17 C26 6 34 6 38 12"/><path class="gl" d="M38 34 C33 43 24 42 19 31"/></svg>
+          <strong>Self-sourced</strong>
+          <p>An agent adds a note as a source, then cites it.</p>
+          <p class="caught"><code>uncitable_source</code></p>
+        </li>
+        <li>
+          <svg class="glyph" viewBox="0 0 64 48" aria-hidden="true"><rect class="gb" x="4" y="9" width="22" height="6" rx="3"/><rect class="gb" x="4" y="21" width="15" height="6" rx="3"/><rect class="gb" x="4" y="33" width="26" height="6" rx="3"/><text x="38" y="28" text-anchor="middle" class="big">=</text><rect class="gd" x="45" y="15" width="16" height="18" rx="4"/></svg>
+          <strong>Miscounted</strong>
+          <p>Arithmetic done in the model's head.</p>
+          <p class="caught">Sums by the service</p>
+        </li>
+      </ul>
+
+      <figure class="post-figure">
+        <div class="stage pane" id="check">
+          <p class="sr-only">A page of the TTC's 2026 Annual Network Plan, kept as text. An agent's figure, 1,680 customers, comes with page 118 and the words that say it. The service finds those words on that page and accepts the figure. A second figure, whose words aren't on the page, is refused.</p>
+          <button type="button" class="replay" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v4h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Replay</button>
+        </div>
+        <figcaption>The real figure is kept, with its page. A made-up one citing the same page is refused.</figcaption>
+      </figure>
+
+      <p>An agent's number arrives with its source, page and quote:</p>
+
+<pre tabindex="0" aria-label="A figure as an agent records it"><code>{
+  "label": "Weekly riders gained",
+  "value": 1680,
+  "basis": {
+    "kind": "cited",
+    "citation": {
+      "contextId": "ttc-anp-2026",
+      "page": 118,
+      "quote": "weekly system ridership increase of 1,680 customers"
+    }
+  }
+}</code></pre>
+
+      <p>The check then runs four steps:</p>
+      <ol>
+        <li><strong>Tidy both texts the same way:</strong> curly quotes and dashes made plain, words split across lines rejoined, spaces evened out.</li>
+        <li><strong>Match exactly, on word boundaries.</strong> “of 1” is in “of 1,680”, but doesn't count. A sentence may run onto the next page if it starts on the cited one.</li>
+        <li><strong>Let table rows match with gaps</strong>, since PDF text splits them: the words in order, close together, with the number as the row's last cell. A table match is marked in the log for a person to look at.</li>
+        <li><strong>Check the number and its sign:</strong> the value must be in the quote, and words such as decrease, saving or fewer mean it's negative.</li>
+      </ol>
+
+      <h2 id="results"><span class="n" aria-hidden="true">05</span>Results</h2>
+
+      <p>We tested two things: <strong>the check on its own</strong>, with no model involved, and <strong>the agents</strong>, on the eval set.</p>
+
+      <dl class="figures">
+        <div class="pane"><dt>Real citations accepted</dt><dd>49/49</dd></div>
+        <div class="pane"><dt>Broken citations refused</dt><dd>99.2%</dd></div>
+        <div class="pane"><dt>Check's unit tests passed</dt><dd>37/37</dd></div>
+        <div class="pane"><dt>Early agent run passed</dt><dd>15/17</dd></div>
+      </dl>
+
+      <h3>The check</h3>
+      <p>We took <strong>every citation the seed studies use</strong> (49, of which 19 back a number) and broke each in the ways above. Then we ran them all through the same two functions the service runs.<sup><a href="#fn3" id="r3">3</a></sup></p>
+
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Citation check results">
+        <table>
+          <thead><tr><th scope="col">Citation</th><th scope="col" class="num">Cases</th><th scope="col" class="num">Result</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Real, as the studies cite it</th><td class="num">49</td><td class="num"><strong>49 accepted</strong></td></tr>
+            <tr><th scope="row">Made up: a sentence not in the source</th><td class="num">49</td><td class="num"><strong>49 refused</strong></td></tr>
+            <tr><th scope="row">Wrong report: same page of another source</th><td class="num">49</td><td class="num"><strong>49 refused</strong></td></tr>
+            <tr><th scope="row">Reworded: one word changed</th><td class="num">48</td><td class="num"><strong>48 refused</strong></td></tr>
+            <tr><th scope="row">Wrong page: two pages on</th><td class="num">47</td><td class="num"><strong>45 refused</strong></td></tr>
+            <tr><th scope="row">Cut: quote ends inside a number</th><td class="num">28</td><td class="num"><strong>28 refused</strong></td></tr>
+            <tr><th scope="row">Swapped: digits of the number swapped</th><td class="num">19</td><td class="num"><strong>19 refused</strong></td></tr>
+            <tr><th scope="row">Flipped: the sign reversed</th><td class="num">19</td><td class="num"><strong>19 refused</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p><strong>The two that got through were right to:</strong> the same words really are two pages on, once in a sentence that ends every proposal and once in a cost table printed twice. Testing also found <strong>one real bug</strong>: the check reads a bracketed year as an accounting negative, so a figure quoting “$18.79 (2021 $)” would be refused as +18.79 and accepted as −18.79. No study is affected, since that quote backs a rule, and rules aren't value-checked.</p>
+
+      <h3>The agents</h3>
+      <p>An early run on November 10, 2026, of <strong>one development case per skill</strong>, on Gemini 3.6 Flash.<sup><a href="#fn4" id="r4">4</a></sup> One case is scored by a rubric instead, which leaves 17:</p>
+
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Early agent run">
+        <table>
+          <thead><tr><th scope="col">Measure</th><th scope="col" class="num">Result</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Cases passed</th><td class="num"><strong>15 of 17 (88%)</strong></td></tr>
+            <tr><th scope="row">Expected pages cited (recall)</th><td class="num"><strong>8 of 8 (100%)</strong></td></tr>
+            <tr><th scope="row">Pages cited that were expected (precision)</th><td class="num"><strong>8 of 19 (42%)</strong></td></tr>
+            <tr><th scope="row">Answer length, median</th><td class="num">46 words</td></tr>
+            <tr><th scope="row">Time per case, mean</th><td class="num">44 seconds</td></tr>
+            <tr><th scope="row">Cost, all 18 cases</th><td class="num">$1.43</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>The two misses were judgement calls: one answered where it should have handed the case to a planner, and one flagged where it should have refused. <strong>Precision is the weak spot</strong>: agents cite more pages than the answer key expects. A full run of the held-out test set, on the local Qwen model, is next.</p>
+
+      <h2 id="limits"><span class="n" aria-hidden="true">06</span>Limits and next steps</h2>
+
+      <ul>
+        <li><strong>A match proves the words, not the meaning.</strong> The check can't tell a 2024 count standing in for 2026. That's why planners rate every finding.</li>
+        <li><strong>Tables are the hard part.</strong> They need a looser rule, and still a person's look.</li>
+        <li><strong>Few documents say why.</strong> A good test case needs a proposal's inputs, results, decision and reason. Only the TTC's 2026 plan has all four for every proposal.</li>
+        <li><strong>Licences come first.</strong> PermitAI's documents are public domain; Canadian ones can't be assumed free to share, so we publish page references and links for now.</li>
+      </ul>
+
+      <p><strong>Next:</strong> fix the bracketed-year bug, run the held-out test set, add the TTC's 2024 and 2025 plans, and seal predictions for the 2027 plan before the TTC publishes it.</p>
+
+      <p class="more">More: <a href="https://github.com/RichardLi-1/transit-agents/blob/feature/agents-at-centre/docs/benchmark.md">the full plan, with sources</a>, <a href="https://github.com/RichardLi-1/transit-agents/blob/feature/agents-at-centre/services/api/src/citations.ts">the check's code</a>, and <a href="/docs/">how the agents work</a>.</p>
+
+      <footer class="footnotes">
+        <h2 class="sr-only">Notes</h2>
+        <ol>
+          <li id="fn1">NEPATEC 2.0 holds 120,000+ documents from about 60,000 projects. NEPAQuAD has 1,590 questions from 9 reviews; DraftNEPABench has 102 drafting tasks from 22 reviews, written by 19 experts. See <a href="https://www.pnnl.gov/projects/permitai/resources-and-publications">PNNL's PermitAI publications</a>. <a href="#r1" aria-label="Back to note 1 in the text">↩</a></li>
+          <li id="fn2">TTC 2026 Annual Network Plan; TTC Service Standards (2024); Ontario Line Initial Business Case (2019) and Preliminary Design Business Case (2020); Metrolinx Business Case Manual, Volume 2; TTC Subway Ridership, 2024–2025; Vision Zero Road Safety Plan (2017) and Vision Zero 2.0 (2019); O. Reg. 191/11, Integrated Accessibility Standards; FHWA, 28 Proven Safety Countermeasures (2021). <a href="#r2" aria-label="Back to note 2 in the text">↩</a></li>
+          <li id="fn3">Run it with <code>node evals/check-citations.ts</code>. The unit tests are <code>citations.test.ts</code> and <code>search.test.ts</code> in <code>services/api/src</code>. <a href="#r3" aria-label="Back to note 3 in the text">↩</a></li>
+          <li id="fn4">Run <code>20261110T030142Z</code>, scored with <code>node evals/score-run.ts</code>, the answers read into fields by Gemini 3.5 Flash-Lite. Its cases come from the development split, which we build against, so it shows the agents work end to end, not how they'd do on unseen cases. <a href="#r4" aria-label="Back to note 4 in the text">↩</a></li>
+        </ol>
+      </footer>
+    </article>
+  </div>
+</main>
+</body>
+</html>
