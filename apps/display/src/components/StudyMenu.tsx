@@ -100,6 +100,15 @@ export function StudyMenu({ studies, studyId, title, onSelect, onNew }: Props) {
     next.focus();
   };
 
+  // With nothing to list and nothing to open, the name is only a title.
+  if (!studies.length && !onNew) {
+    return (
+      <h1 id="study-title">
+        <span class="name">{title}</span>
+      </h1>
+    );
+  }
+
   return (
     <>
       <h1 id="study-title">

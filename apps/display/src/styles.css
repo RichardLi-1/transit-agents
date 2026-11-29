@@ -783,7 +783,8 @@ a {
   line-height: inherit;
 }
 
-.study-switch .name {
+.study-switch .name,
+.workspace-head h1 > .name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
