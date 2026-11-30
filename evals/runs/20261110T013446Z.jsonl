@@ -1,0 +1,1 @@
+{"id": "find-001", "models": {"lead": "qwen3.5:9b", "specialist": "qwen3.5:9b", "reader": "qwen3.5:9b"}, "error": "The lead gave no answer.", "seconds": 303.5, "usage": {"agent": {"inputTokens": 56862, "outputTokens": 2031, "calls": 8, "costUsd": 0}}}
