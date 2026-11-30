@@ -13,7 +13,7 @@ type Props = {
 
 export function Start({ samples, onNew, onSelect }: Props) {
   return (
-    <div class="start">
+    <div class="start-page">
       {onNew && (
         <button type="button" class="start-new" aria-haspopup="dialog" onClick={(event) => onNew(event.currentTarget)}>
           <LineIcon name="plus" size={20} />

@@ -643,6 +643,12 @@ a {
   overflow-y: auto;
 }
 
+/* Closed means gone: the rule above sets display, which would otherwise beat the
+   hidden attribute and leave the menu open for good. */
+.workspace-head .study-menu[hidden] {
+  display: none;
+}
+
 .study-menu [role^="menuitem"] {
   display: grid;
   grid-template-columns: 10px 1fr 16px;
@@ -928,7 +934,7 @@ a {
 
 /* With no study of one's own: New study, then the samples, as tiles. The demos
    are tiles too. */
-.start,
+.start-page,
 .demos {
   display: grid;
   justify-items: start;
@@ -937,7 +943,7 @@ a {
   padding: 6px 32px 64px;
 }
 
-.start .part {
+.start-page .part {
   justify-self: stretch;
 }
 
@@ -2751,6 +2757,16 @@ input[type="range"] {
 .chat-size:hover {
   background: var(--hover);
   color: var(--ink);
+}
+
+/* The chat keeps its own cell, the third column, which Expand chat shares on top
+   of it: without a place of its own, the button took the cell and the chat fell to a
+   second row, halving the workspace. */
+@media (min-width: 861px) {
+  .chat {
+    grid-column: 3;
+    grid-row: 1;
+  }
 }
 
 @media (min-width: 861px) {
@@ -4921,7 +4937,7 @@ input[type="range"] {
   }
 
   .study-page,
-  .start,
+  .start-page,
   .demos,
   .files {
     padding: 10px 16px 32px;

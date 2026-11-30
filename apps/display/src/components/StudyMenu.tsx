@@ -53,8 +53,9 @@ export function StudyMenu({ studies, studyId, title, onSelect, onNew }: Props) {
       const target = event.target as Node;
       if (!menu.current?.contains(target) && !button.current?.contains(target)) setOpen(false);
     };
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    // In the capture phase, so a click the map or a pane keeps to itself still closes it.
+    document.addEventListener("pointerdown", outside, true);
+    return () => document.removeEventListener("pointerdown", outside, true);
   }, [open]);
 
   const close = () => {
