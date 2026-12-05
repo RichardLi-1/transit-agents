@@ -1,4 +1,4 @@
-// The chat's steps, as Waypoint shows an agent at work: the lead's words, each
+// The chat's steps, an agent at work as it happens: the lead's words, each
 // specialist it asked with the tools that specialist called under it, and the
 // lead's own tool calls, each with how it went. All from the log.
 

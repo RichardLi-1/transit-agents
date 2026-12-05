@@ -407,7 +407,7 @@ go under "To confirm".
 
 ### gis-analyst
 
-Answers where-questions in Toronto from open data, as Waypoint does: a route's stops
+Answers where-questions in Toronto from open data: a route's stops
 or shape, the study's line or a named neighbourhood, buffered and overlaid with 2021
 census areas, Neighbourhood Improvement Areas and police-reported KSI collisions.
 Its tools call the service's GIS tools, which no other specialist gets. The service
@@ -428,7 +428,7 @@ is never ridership.
 
 ### safety-audit
 
-A Vision Zero audit of a route, line or area, as Waypoint does. `ksi_profile` counts
+A Vision Zero audit of a route, line or area. `ksi_profile` counts
 police-reported KSI collisions by year, road user, severity, intersection or
 mid-block, dark and time of day, and the people killed and seriously injured by road
 user. `ksi_hotspots` ranks the places with the most, collisions within 30 m counting
@@ -467,7 +467,7 @@ list; none of it is ridership.
   connects, not only how much of it is near.
 ### equity-analysis
 
-Says who a route, its stops or a line serves, as Waypoint's equity analysis does:
+Says who a route, its stops or a line serves:
 people within reach in low income (LIM-AT), commuting by transit, 65 and over and 0 to
 14, each beside the City's share from the same 2021 census, with the gap; the
 Neighbourhood Improvement Areas it reaches and the people in them; and the stops

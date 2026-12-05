@@ -1,4 +1,4 @@
-// The map's Layers panel, as Waypoint has it: each layer an agent added, with its
+// The map's Layers panel: each layer an agent added, with its
 // colour, its name, and a button each to show or hide it, zoom to it, save its
 // GeoJSON and take it off this viewer's map. Taken off is never deleted: the log
 // keeps every layer, and Restore brings them back. Folded to a pill with its count,
