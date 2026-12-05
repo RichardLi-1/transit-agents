@@ -336,6 +336,8 @@ export const NOT_TOOLS: Record<string, string> = {
   "POST /v1/track": "Page views the display reports, for a Discord channel. An agent never visits a page",
   "POST /v1/studies/:id/escalate": "A person's button under an answer: only a planner pings the executive on Slack, never an agent",
   "POST /v1/studies/:id/findings/:finding/review": "A person's button on an option's card. An agent proposes options, and only people hand one over for review",
+  "GET /v1/studies/:id/construction":
+    "The construction scout's steps, ranked sites and long-section, for the display's panel. construction_scout gives an agent the same scenario, and saves its layers",
   "POST /v1/studies/:id/findings/:finding/renders": "A person's button on an option's card. An agent proposes needs itself with add_engagement_need",
 };
 

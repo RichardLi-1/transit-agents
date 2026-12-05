@@ -311,7 +311,7 @@ describe("through the API", () => {
   });
 
   it("makes each route an MCP tool, named once", () => {
-    assert.equal(GIS_SKILL_ROUTES.length, 5);
+    assert.equal(GIS_SKILL_ROUTES.length, 6);
     const names = Object.values(TOOLS).map((t) => t.name);
     for (const [key, tool] of Object.entries(GIS_SKILL_TOOLS)) {
       assert.equal(TOOLS[key]?.name, tool.name);

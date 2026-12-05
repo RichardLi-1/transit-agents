@@ -1,0 +1,59 @@
+[
+  {
+    "id": "osm-construction-corridor",
+    "title": "OpenStreetMap features, Don Mills extension corridor",
+    "publisher": "OpenStreetMap contributors, via the Overpass API",
+    "licence": "Open Database Licence (ODbL) 1.0",
+    "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+    "url": "https://www.openstreetmap.org/copyright",
+    "retrieved": "2026-11-14",
+    "file": "construction-osm.json.gz",
+    "kind": "polygons",
+    "coverage": "within about 1 km of alignment option A, Don Mills Road from Don Valley station (Science Centre) to Don Mills station on Line 4",
+    "notes": "OpenStreetMap as of 2026-11-14, clipped to the corridor: 288 pieces of land a work site could use (surface parking, industrial, commercial, retail, railway, vacant and open land, and hydro corridors, each with the building footprint on it), 542 places a site can't go (parks, sports fields, woods, water, cemeteries, homes, and school, hospital and care grounds), 309 schools, hospitals, care homes, places of worship, parks and residential areas, 5804 houses and apartment buildings, 1932 roads, 93 rivers, streams and ponds, 57 rail lines and 5 power lines. Volunteers map OpenStreetMap: tags can be missing or out of date, and it says nothing of who owns land. © OpenStreetMap contributors.",
+    "bbox": [
+      -79.362,
+      43.712,
+      -79.322,
+      43.785
+    ]
+  },
+  {
+    "id": "trca-regulated-area-corridor",
+    "title": "TRCA Regulated Area, Don Mills extension corridor",
+    "publisher": "Toronto and Region Conservation Authority (TRCA)",
+    "licence": "TRCA Open Data Licence v1.0",
+    "licenceUrl": "https://www.arcgis.com/home/item.html?id=77304275d0214ca99d146248f4b2baa5",
+    "url": "https://www.arcgis.com/home/item.html?id=77304275d0214ca99d146248f4b2baa5",
+    "retrieved": "2026-11-14",
+    "file": "construction-trca.json.gz",
+    "kind": "polygons",
+    "coverage": "the Don Mills extension corridor only",
+    "notes": "50 pieces of TRCA's mapped Regulated Area (updated 2026-04-29) clipped to the corridor, simplified to about 1.5 m. TRCA says boundary lines are a conceptual representation of its Regulation limit, not a precise delineation, that not all regulated areas may be mapped, and that a feature or hazard need not be mapped to be regulated (Conservation Authorities Act, O. Reg. 41/24). Confirm with TRCA.",
+    "bbox": [
+      -79.362,
+      43.712,
+      -79.322,
+      43.785
+    ]
+  },
+  {
+    "id": "nrcan-cdem-don-mills",
+    "title": "Canadian Digital Elevation Model, ground levels along the Don Mills extension",
+    "publisher": "Natural Resources Canada",
+    "licence": "Open Government Licence – Canada",
+    "licenceUrl": "https://open.canada.ca/en/open-government-licence-canada",
+    "url": "https://open.canada.ca/data/en/dataset/7f245e4d-76c2-4caa-951a-45d1d2051333",
+    "retrieved": "2026-11-14",
+    "file": "construction-ground.json.gz",
+    "kind": "points",
+    "coverage": "along alignment option A only (6.0 km)",
+    "notes": "243 ground levels every 25 m along option A, from NRCan's CDEM altitude service (https://geogratis.gc.ca/services/elevation/cdem/altitude), in metres above sea level. The model's cells are about 20 m, so a valley's floor and a river's bed are smoothed: the scout assumes a riverbed below what it shows.",
+    "bbox": [
+      -79.362,
+      43.712,
+      -79.322,
+      43.785
+    ]
+  }
+]

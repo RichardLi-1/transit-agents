@@ -19,7 +19,9 @@ number traces to the page it came from, and planners make every decision.
 - **Agents and skills:** a lead agent splits each request among specialists,
   each working with a skill: the TTC's service standards, Metrolinx business
   cases and benefit-cost analysis, schedules, trial monitoring, consultation,
-  cost benchmarks and more. They read the sources, record figures with their
+  cost benchmarks, GIS on open data, and a construction scout, ported from
+  municipal-agents, that sketches how the Don Mills extension could be tunnelled:
+  launch sites, bores and steps, always as a scenario, never a plan. They read the sources, record figures with their
   pages, and hand every judgement to a planner. Catalogue: [docs/agents.md](docs/agents.md).
 - **Studies:** an Ontario Line extension north up Don Mills, built from the
   line's business cases, TTC counts and Metrolinx's appraisal rules; and two
@@ -33,7 +35,7 @@ number traces to the page it came from, and planners make every decision.
   accessibility, best practices and SEO.
 - **Computer use:** agents work legacy desktop tools by sight, a trip scheduler
   and a traffic microsimulator, included as sample apps.
-- **Evals:** 205 cases, at least 8 for each skill but trip-scheduler, which has none yet. See [docs/evals.md](docs/evals.md).
+- **Evals:** 215 cases, at least 8 for each skill but trip-scheduler, which has none yet. See [docs/evals.md](docs/evals.md).
 
 ## Run it
 

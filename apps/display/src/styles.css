@@ -1483,7 +1483,7 @@ a {
   opacity: 0.7;
 }
 
-.map-panel[data-ambient] :is(.map-top, .map-buttons, .map-foot, .needs) {
+.map-panel[data-ambient] :is(.map-top, .map-buttons, .map-foot, .needs, .cx) {
   display: none;
 }
 
@@ -1724,7 +1724,8 @@ a {
   opacity: 0.35;
 }
 
-.layers-panel .tool {
+.layers-panel .tool,
+.cx header .tool {
   display: grid;
   place-items: center;
   width: 30px;
@@ -1736,7 +1737,8 @@ a {
   color: var(--muted);
 }
 
-.layers-panel .tool:hover {
+.layers-panel .tool:hover,
+.cx header .tool:hover {
   background: var(--hover);
   color: var(--ink);
 }
@@ -5275,5 +5277,726 @@ input[type="range"] {
 
   .layers-panel.open {
     corner-shape: squircle;
+  }
+}
+
+/* Construction scenario ---------------------------------------------------
+   The construction scout's panel, on the map's right beside its buttons: the
+   scenario's label first, its numbers, the long-section, the steps and the
+   ranked sites. Ported from municipal-agents' construction panel. Only the
+   long-section's own colours (soil, water, bores) are new, for light and dark. */
+
+.cx {
+  --cx-soil-top: #e9dcc6;
+  --cx-soil-deep: #c9b08d;
+  --cx-strata: rgba(110, 80, 40, 0.28);
+  --cx-ground: #6b5a44;
+  --cx-water: #3b7fc4;
+  --cx-bore: #1f5fd6;
+  --cx-bore-ghost: rgba(31, 95, 214, 0.5);
+  --cx-hole: #c2410c;
+  --cx-box: #6d28d9;
+  --cx-tbm: #f59e0b;
+  --cx-tbm-head: #44403c;
+  --cx-hi: #2f9e6a;
+  --cx-mid: #d9922e;
+  --cx-lo: #a8906f;
+
+  position: absolute;
+  z-index: 3;
+  top: var(--map-top);
+  right: calc(var(--side-r) + var(--map-inset) + 54px);
+  width: min(380px, calc(100% - 2 * var(--side-r) - 120px));
+  max-height: calc(100% - var(--map-top) - 96px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border: 1px solid var(--glass-rim);
+  border-radius: 20px;
+  background: var(--glass-solid);
+  box-shadow: var(--chip-sheen), var(--chip-lift);
+  color: var(--ink);
+  font-size: var(--t-ui);
+  line-height: 1.45;
+}
+
+:root[data-theme="dark"] .cx {
+  --cx-soil-top: #4a3d2e;
+  --cx-soil-deep: #2c241b;
+  --cx-strata: rgba(255, 220, 170, 0.12);
+  --cx-ground: #d6c2a3;
+  --cx-water: #5aa2ee;
+  --cx-bore: #6f9cf5;
+  --cx-bore-ghost: rgba(130, 171, 255, 0.55);
+  --cx-hole: #fb923c;
+  --cx-box: #c4b5fd;
+  --cx-tbm-head: #e7e5e4;
+  --cx-hi: #3fb77d;
+  --cx-mid: #e9a94d;
+  --cx-lo: #8a7a66;
+}
+
+.cx:not(.open) {
+  width: auto;
+  border-radius: 999px;
+}
+
+.cx.open {
+  padding: 6px 12px 12px;
+}
+
+.cx header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -6px;
+}
+
+.cx h2 {
+  margin: 0;
+  font-size: inherit;
+}
+
+.cx-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cx-fold:hover {
+  background: var(--hover);
+}
+
+.cx-fold[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+
+.cx-label {
+  display: inline-block;
+  margin: 8px 0 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--amber-tint);
+  color: var(--amber-ink);
+  font-size: var(--t-small);
+  font-weight: 600;
+}
+
+.cx-title {
+  margin: 0 0 10px;
+  font-size: var(--t-lead);
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.cx-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-stats li {
+  display: grid;
+  gap: 1px;
+  padding: 8px 10px;
+  border-radius: var(--radius-row);
+  background: var(--row);
+  box-shadow: var(--row-edge);
+}
+
+.cx-stat {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.cx-stat-label {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.cx-h {
+  margin: 14px 0 8px;
+  font-size: var(--t-ui);
+  font-weight: 600;
+}
+
+/* The long-section. */
+.cx-profile {
+  margin: 0;
+}
+
+.cx-profile svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.cx-ground {
+  fill: none;
+  stroke: var(--cx-ground);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.cx-water {
+  fill: var(--cx-water);
+}
+
+.cx-deck rect,
+.cx-rail rect {
+  fill: var(--ink);
+  opacity: 0.8;
+}
+
+.cx-leader {
+  stroke: var(--muted);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 2;
+}
+
+.cx-xing-label,
+.cx-box-label {
+  fill: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.cx-note,
+.cx-axis text {
+  fill: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-axis line {
+  stroke: var(--muted);
+  stroke-width: 0.8;
+}
+
+.cx-hole {
+  stroke: var(--cx-hole);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  opacity: 0.55;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+
+.cx-phase-investigate .cx-hole {
+  opacity: 1;
+  stroke-width: 1.7;
+}
+
+.cx-phase-investigate:not(.is-still) .cx-hole {
+  animation: cx-drill 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes cx-drill {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.cx-bore-band {
+  fill: var(--cx-bore);
+  opacity: 0.16;
+}
+
+.cx-bore-far {
+  fill: none;
+  stroke: var(--cx-bore-ghost);
+  stroke-width: 8;
+  stroke-linecap: round;
+  opacity: 0.35;
+}
+
+.cx-bores.is-ghost .cx-bore-band {
+  fill: none;
+  stroke: var(--cx-bore-ghost);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+  opacity: 1;
+}
+
+.cx-bores.is-ghost .cx-bore-far {
+  opacity: 0.12;
+}
+
+.cx-bore-done {
+  fill: none;
+  stroke: var(--cx-bore);
+  stroke-width: 10;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.cx-bore-done.is-full {
+  stroke-dashoffset: 0;
+}
+
+.cx-bore-done.is-animating {
+  animation: cx-bore linear infinite;
+}
+
+@keyframes cx-bore {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.cx-cp {
+  stroke: var(--pane-solid);
+  stroke-width: 1.4;
+  opacity: 0;
+}
+
+.cx-cp.is-on {
+  opacity: 0.95;
+}
+
+.cx-box rect {
+  fill: none;
+  stroke: var(--cx-box);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 2.5;
+}
+
+.cx-box.is-built rect {
+  fill: color-mix(in srgb, var(--cx-box) 22%, transparent);
+  stroke-dasharray: none;
+}
+
+.cx-box.is-active rect {
+  fill: color-mix(in srgb, var(--cx-box) 45%, transparent);
+}
+
+.cx-tbm-shield {
+  fill: var(--cx-tbm);
+  stroke: #7c4a03;
+  stroke-width: 0.8;
+}
+
+.cx-tbm-gear {
+  fill: color-mix(in srgb, var(--cx-tbm) 55%, #57534e);
+}
+
+.cx-tbm-head {
+  fill: var(--cx-tbm-head);
+  stroke: var(--cx-tbm);
+  stroke-width: 1.4;
+}
+
+.cx-tbm-spokes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cx-spin 1.2s linear infinite;
+}
+
+.cx-tbm-spokes line {
+  stroke: var(--cx-tbm);
+  stroke-width: 1.4;
+}
+
+.is-still .cx-tbm-spokes {
+  animation: none;
+}
+
+@keyframes cx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cx-caption {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cx-caption span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cx-scale {
+  margin-left: auto;
+}
+
+.cx-key {
+  display: inline-block;
+  width: 14px;
+  height: 7px;
+  border-radius: 4px;
+}
+
+.cx-key-bore {
+  background: var(--cx-bore);
+}
+
+.cx-key-hole {
+  width: 2px;
+  height: 11px;
+  border-radius: 1px;
+  background: var(--cx-hole);
+}
+
+.cx-key-box {
+  width: 9px;
+  height: 11px;
+  border: 1.5px solid var(--cx-box);
+  border-radius: 2px;
+}
+
+/* The steps. */
+.cx-stepper {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-stepper li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.cx-stepper li:first-child {
+  flex: none;
+}
+
+.cx-stepper li + li::before {
+  content: "";
+  flex: 1;
+  height: 2px;
+  margin-right: 4px;
+  border-radius: 1px;
+  background: var(--divider);
+}
+
+.cx-dot {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--row);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-dot:hover {
+  background: var(--hover);
+}
+
+.cx-dot.is-done {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+.cx-dot.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: none;
+}
+
+.cx-step {
+  padding: 10px 12px 12px;
+  border-radius: var(--radius-card);
+  background: var(--row);
+  box-shadow: var(--row-edge);
+}
+
+.cx-step p {
+  margin: 0 0 8px;
+}
+
+.cx-render {
+  position: relative;
+  margin: -10px -12px 10px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--inset);
+}
+
+.cx-render img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cx-render figcaption {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(28, 25, 23, 0.78);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cx-step-n {
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.cx-step-title {
+  margin: 0 0 6px;
+  font-size: var(--t-lead);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.cx-notice {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-row);
+  background: var(--pane-solid);
+  box-shadow: inset 0 0 0 1px var(--divider);
+}
+
+.cx-notice p {
+  margin: 0;
+}
+
+.cx-notice .cx-notice-h {
+  margin-bottom: 2px;
+  font-weight: 600;
+}
+
+.cx-precedent {
+  color: var(--muted);
+  font-size: var(--t-small);
+}
+
+.cx-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cx-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pane-solid);
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cx-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.cx-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cx-btn.cx-primary {
+  margin-left: auto;
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: none;
+}
+
+.cx-btn.cx-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+/* The ranked sites. */
+.cx-group + .cx-group {
+  margin-top: 8px;
+}
+
+.cx-eyebrow {
+  margin: 0 0 4px 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.cx-sites {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-site {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-row);
+  background: var(--row);
+  box-shadow: var(--row-edge);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cx-site:hover {
+  background: var(--row-hover);
+}
+
+.cx-rank {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.cx-rank.is-top {
+  background: var(--primary);
+  color: var(--on-primary);
+  box-shadow: none;
+}
+
+.cx-site-main {
+  display: grid;
+  min-width: 0;
+}
+
+.cx-site-name {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-site-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.cx-score {
+  display: grid;
+  justify-items: end;
+  gap: 3px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-bar {
+  width: 100%;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--tag);
+}
+
+.cx-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.cx-bar .hi {
+  background: var(--cx-hi);
+}
+
+.cx-bar .mid {
+  background: var(--cx-mid);
+}
+
+.cx-bar .lo {
+  background: var(--cx-lo);
+}
+
+.cx-more {
+  margin-top: 8px;
+  font-size: var(--t-small);
+}
+
+.cx-more summary {
+  padding: 4px 2px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-more ul {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.cx-more p {
+  margin: 4px 0;
+}
+
+.cx :is(.cx-fold, .tool, .cx-dot, .cx-btn, .cx-site, summary):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-hole,
+  .cx-bore-done,
+  .cx-tbm-spokes {
+    animation: none !important;
+  }
+
+  .cx-bore-done.is-animating {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (max-width: 860px) {
+  .cx {
+    top: auto;
+    right: var(--map-inset);
+    bottom: 96px;
+    left: var(--map-inset);
+    width: auto;
+    max-height: 55%;
+  }
+
+  .cx:not(.open) {
+    right: auto;
   }
 }

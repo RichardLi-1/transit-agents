@@ -4,9 +4,10 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api } from "../api.ts";
 import type { LayerShapes } from "./engine.ts";
-import { colorOf, shapesOf, type FeatureCollection, type Layer } from "./layers.ts";
+import { colorOf, coloured, type FeatureCollection, type Layer } from "./layers.ts";
 
-export type Loaded = { layer: Layer; color: string; collection: FeatureCollection | null; shapes: LayerShapes | null };
+// A layer's shapes are one set for each colour its features are drawn in.
+export type Loaded = { layer: Layer; color: string; collection: FeatureCollection | null; shapes: LayerShapes[] | null };
 
 const KEY = "map.layers";
 
@@ -53,7 +54,7 @@ export function useLayers(studyId: string | null, reads: boolean, version: strin
           const color = colorOf(layer, i);
           const geojson = await api(`/v1/studies/${encodeURIComponent(studyId)}/layers/${encodeURIComponent(layer.id)}/geojson`).catch(() => undefined);
           const collection = geojson?.ok ? ((await geojson.json().catch(() => null)) as FeatureCollection | null) : null;
-          return { layer, color, collection, shapes: collection ? { id: layer.id, color, ...shapesOf(collection) } : null };
+          return { layer, color, collection, shapes: collection ? coloured(layer.id, color, collection) : null };
         }),
       );
       if (live) setLoaded(all);
@@ -80,6 +81,12 @@ export function useLayers(studyId: string | null, reads: boolean, version: strin
     restore: () => change({ ...kept, removed: [] }),
     // Shown, and back in the list if it was taken off.
     reveal: (id: string) => change({ hidden: kept.hidden.filter((h) => h !== id), removed: kept.removed.filter((r) => r !== id) }),
+    // These shown, and the rest of `among` hidden, as a construction step asks.
+    focus: (ids: string[], among: string[]) =>
+      change({
+        hidden: [...kept.hidden.filter((h) => !ids.includes(h) && !among.includes(h)), ...among.filter((a) => !ids.includes(a))],
+        removed: kept.removed.filter((r) => !ids.includes(r)),
+      }),
   };
 }
 
