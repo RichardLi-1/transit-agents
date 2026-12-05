@@ -12,7 +12,7 @@ export const SUGGESTIONS = [
   "What would it cost to extend the Ontario Line up Don Mills to Sheppard?",
   "Compare the two alignment options",
   SIMULATOR,
-  "Make a TPAP brief as a PDF",
+  "How many people live within 500 m of the 25 Don Mills route?",
 ];
 
 // More to ask, behind More: one or two for each skill, each a question from that
@@ -23,7 +23,6 @@ export const MORE = [
   "What optimism bias does Metrolinx set for capital costs at the Initial Business Case stage?",
   "Which chapters should a Metrolinx business case have?",
   "How many people worked within 800 m of the Line 4 Sheppard stations in 2021?",
-  "How many people live within 500 m of the 25 Don Mills route?",
   "How does the share commuting by transit near the 25 Don Mills stops compare with the City's?",
   "Which Neighbourhood Improvement Areas are within 400 m of the 100 Flemingdon Park stops?",
   "How many pedestrians were killed or seriously injured within 50 m of the 25 Don Mills route from 2016 to 2025?",
@@ -34,6 +33,7 @@ export const MORE = [
   "What makes a TTC service change major rather than minor?",
   "What was customers' main concern about the Lawrence–Sunnybrook change?",
   "What is a Class 5 estimate?",
+  "Make a TPAP brief as a PDF",
 ];
 
 const ALL = [...SUGGESTIONS, ...MORE];
@@ -55,7 +55,7 @@ export const withAsked = (asked: Asked, studyId: string, words: string): Asked =
 export const GUIDE: readonly { ask: string; look: string | null }[] = [
   { ask: SUGGESTIONS[0] as string, look: "Open a cited page in the answer to see where its figure came from." },
   { ask: "Compare the two alignment options", look: "The agents compare the two routes but won't pick one: choosing a route is an executive's decision, so the answer ends by asking for it." },
-  { ask: "Make a TPAP brief as a PDF", look: null },
+  { ask: "How many people live within 500 m of the 25 Don Mills route?", look: null },
 ];
 
 // The guide in a study: the next step to try, or null once each is asked, and the tip

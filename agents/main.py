@@ -100,7 +100,7 @@ CAPABILITIES = """I lead a team of specialist agents that do the first pass of a
 - What would this cost, and what's the figure based on? Each figure links to its page.
 - Does a service change pass the TTC's Service Standards?
 - Who lives, works and travels near the route: income, jobs, collisions, cycling.
-- Compare the options, or make a TPAP brief as a PDF.
+- Compare the options, and draft a TPAP brief when you need one.
 Planners decide: I hand every judgement to one."""
 
 
