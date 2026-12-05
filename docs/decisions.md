@@ -75,6 +75,17 @@ rate. Now the collector runs as its own process, results show coverage against
 the timetable, and raw positions for the study routes are archived daily for
 research.
 
+The collector matched live trips against one timetable, bundled with the
+service, but the TTC starts a new one every four to six weeks, with new trip IDs.
+After the next change, on December 20, 2026, it would have matched nothing and
+recorded no departures, without a word, until someone rebuilt the file and
+redeployed. Now it checks the TTC's BusTime timetable at start and once a day,
+and when the zip changes, builds the new timetable beside measurements.db and
+uses it at once. Older timetables' trips stay with their dates, so each day
+counts the trips of the timetable it ran. If most live 52 and 11 trips still go
+unmatched for half an hour, it says so in the log and on Discord and checks
+every hour, and `/health` shows the share that matched.
+
 ## 8. Evals
 
 Guessing beat handing a judgement case to a planner, the rules-only control used

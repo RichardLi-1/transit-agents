@@ -34,7 +34,7 @@ flowchart LR
     end
 
     collector["Collector<br/>separate process<br/>live positions · departures"]
-    feeds -- "GTFS-RT" --> collector
+    feeds -- "GTFS-RT · timetable, daily" --> collector
     collector -- "measurements" --> views
 
     subgraph people["People and places they already work"]
@@ -162,6 +162,9 @@ Full schema at `GET /openapi.json`.
 - Remove an entry's content: `POST /v1/log/{seq}/remove-content`, with the
   visitor's `audience` for an entry in their sandbox
 - Live vehicles: `GET /v1/live/vehicles`
+- Whether the service is up: `GET /health`, with the log's head, the timetable
+  the collector checks departures against, and the share of the trial's live
+  trips in the last half hour that it knows
 - Tokens and cost: `GET /v1/usage`. Everything agents have spent, visitors'
   sandboxes included in the total, so the spend screen shows it all; the same
   for everyone. By study, it counts the shared record only.
