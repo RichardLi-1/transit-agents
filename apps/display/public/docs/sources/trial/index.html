@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="/docs/docs.css">
 <script type="module" src="/docs/sources/trial-hero.js"></script>
 <script type="module" src="/docs/sources/trial-chart.js"></script>
+<script type="module" src="/docs/sources/trial-live.js"></script>
 </head>
 <body>
 <header class="top">
@@ -28,6 +29,11 @@
 </header>
 <main class="post paper" data-post="trial">
   <h1 class="paper-title">Is the new Sunnybrook bus on time? <span class="sub">A live trial, checked every day</span></h1>
+
+  <p class="live" id="live" hidden>
+    <span><span class="live-dot" aria-hidden="true"></span><strong data-live="running">0</strong> <span data-live="noun">buses</span> on the new routes now</span>
+    <span data-live="shares"><strong data-live="share">0%</strong> on time today</span>
+  </p>
 
   <div class="paper-grid">
     <nav class="paper-contents" aria-label="Contents">

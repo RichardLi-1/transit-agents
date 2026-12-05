@@ -713,6 +713,111 @@ h3 {
   font-weight: 400;
 }
 
+/* Live under a title: what the collector sees right now, read again every 30 seconds.
+   A dot that breathes, and numbers that count to their new value and glow as they do.
+   It keeps its place while it loads, so nothing under it jumps. */
+:root {
+  --live: #116329;
+}
+
+:root[data-theme="dark"] {
+  --live: #56d364;
+}
+
+.live {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: calc(-1 * clamp(8px, 2vw, 28px)) auto clamp(32px, 5vw, 56px);
+  padding: 10px 20px;
+  border-radius: 999px;
+  background: var(--pane);
+  box-shadow: var(--pane-sheen), var(--pane-lift);
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 0.5s ease;
+}
+
+.live[hidden] {
+  display: none;
+}
+
+.live.pending {
+  opacity: 0;
+}
+
+.live > span + span::before {
+  content: "·";
+  margin: 0 10px;
+}
+
+.live strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.live-dot {
+  position: relative;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--live);
+  vertical-align: 0.1em;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .live-dot::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--live);
+    animation: live-breath 2s ease-out infinite;
+  }
+
+  .live strong.changed {
+    animation: live-changed 1.4s ease-out;
+  }
+}
+
+@keyframes live-breath {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3);
+  }
+}
+
+@keyframes live-changed {
+  from {
+    color: var(--live);
+  }
+}
+
+/* On a phone, one figure a line. */
+@media (max-width: 560px) {
+  .live {
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 20px;
+    border-radius: var(--radius-card);
+  }
+
+  .live > span + span::before {
+    content: none;
+  }
+}
+
 .paper-grid {
   display: grid;
   grid-template-areas: "hero" "facts" "contents" "body";
