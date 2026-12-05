@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import GtfsRealtime from "gtfs-realtime-bindings";
 import { NewFigure, NewStudy, NewContext } from "@transit-agents/contracts";
-import { Collector, inTransaction, Measurements, openMeasurements } from "./collector.ts";
+import { Collector, inTransaction, MatchWatch, Measurements, openMeasurements } from "./collector.ts";
 import { Service } from "./service.ts";
 import { buildTimeline } from "./timeline.ts";
 
@@ -10,9 +10,9 @@ const { transit_realtime: realtime } = GtfsRealtime;
 
 const NOON = Date.UTC(2026, 10, 7, 17, 0, 0) / 1000;
 
-function feed(vehicles: { id: string; trip: string; sequence: number; at: number }[]) {
+function feed(vehicles: { id: string; trip: string; sequence: number; at: number }[], timestamp = NOON) {
   const message = realtime.FeedMessage.create({
-    header: { gtfsRealtimeVersion: "2.0", timestamp: NOON },
+    header: { gtfsRealtimeVersion: "2.0", timestamp },
     entity: vehicles.map((v) => ({
       id: v.id,
       vehicle: {
@@ -29,11 +29,11 @@ function feed(vehicles: { id: string; trip: string; sequence: number; at: number
 
 const schedule = new Map([["t1", { route: "52", pattern: "52F", firstSequence: 1, departure: 12 * 3600, days: 1 | 2 }]]);
 
-function collectorWith(frames: Uint8Array[]) {
+function collectorWith(frames: Uint8Array[], alerts: string[] = []) {
   const db = openMeasurements(":memory:");
   let i = 0;
-  const collector = new Collector(db, schedule, { fetchFeed: async () => frames[i++] as Uint8Array });
-  return { collector, measurements: new Measurements(db, schedule) };
+  const collector = new Collector(db, schedule, { fetchFeed: async () => frames[i++] as Uint8Array, watch: ["52"], alert: (m) => alerts.push(m) });
+  return { collector, measurements: new Measurements(db, () => ({ trips: schedule, source: { from: "2026-11-01", until: "2026-12-19" } })) };
 }
 
 describe("Collector", () => {
@@ -60,6 +60,48 @@ describe("Collector", () => {
     const vehicles = measurements.vehicles(["52"]);
     assert.deepEqual(vehicles.map((v) => [v.id, v.pattern]), [["v2", "52F"]]);
     assert.equal(measurements.vehicles(["11"]).length, 0);
+  });
+
+  it("warns once when most trips have been unknown for half an hour, and matches a swapped-in schedule", async () => {
+    const unknown = (at: number) => feed([{ id: "v1", trip: "new1", sequence: 1, at }, { id: "v2", trip: "t1", sequence: 3, at }, { id: "v3", trip: "new2", sequence: 1, at }], at);
+    const alerts: string[] = [];
+    const { collector, measurements } = collectorWith(
+      [unknown(NOON), unknown(NOON + 900), unknown(NOON + 1800), unknown(NOON + 1830), feed([{ id: "v1", trip: "new1", sequence: 2, at: NOON + 1860 }], NOON + 1860)],
+      alerts,
+    );
+    await collector.poll();
+    await collector.poll();
+    assert.equal(collector.unmatched, true);
+    assert.equal(alerts.length, 0);
+    await collector.poll();
+    await collector.poll();
+    assert.equal(alerts.length, 1);
+    assert.match(alerts[0] as string, /2 of 3/);
+    assert.deepEqual(measurements.status(), {
+      timetable: { from: "2026-11-01", until: "2026-12-19", refreshedAt: null },
+      matching: { at: new Date((NOON + 1830) * 1000).toISOString(), readings: 9, known: 0.333 },
+    });
+
+    // The new timetable arrives: the bus that was waiting at its first stop counts.
+    collector.useSchedule(new Map([...schedule, ["new1", { route: "52", pattern: "52F", firstSequence: 1, departure: 12 * 3600 + 1800, days: 1 | 2 }]]));
+    await collector.poll();
+    assert.equal(collector.unmatched, false);
+    assert.equal(measurements.reliability(["52F"], new Date((NOON + 3600) * 1000))[0]?.departures, 1);
+  });
+});
+
+describe("MatchWatch", () => {
+  it("raises after half an hour of mostly unknown trips, ignores empty polls and clears when most match", () => {
+    const watch = new MatchWatch();
+    assert.equal(watch.observe(0, 4, 2), undefined);
+    assert.equal(watch.since, undefined);
+    assert.equal(watch.observe(30, 4, 3), undefined);
+    assert.equal(watch.observe(1000, 0, 0), undefined);
+    assert.equal(watch.observe(1829, 4, 3), undefined);
+    assert.equal(watch.observe(1830, 4, 3), "raise");
+    assert.equal(watch.observe(1860, 4, 4), undefined);
+    assert.equal(watch.observe(1890, 4, 1), "clear");
+    assert.equal(watch.observe(1920, 4, 1), undefined);
   });
 });
 

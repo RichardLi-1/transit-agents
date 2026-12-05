@@ -30,7 +30,8 @@ number traces to the page it came from, and planners make every decision.
 - **Service:** an append-only log of every figure, check, finding and decision,
   with an API, webhooks and a watched folder.
 - **Live trial:** a collector measures Lawrence–Sunnybrook's reliability from
-  the public TTC feed through its 12-month trial, from November 1, 2026.
+  the public TTC feed through its 12-month trial, from November 1, 2026,
+  taking up each new TTC timetable within a day of its publication.
 - **Display:** the study, its map and the chat. Lighthouse 100 for
   accessibility, best practices and SEO.
 - **Computer use:** agents work legacy desktop tools by sight, a trip scheduler

@@ -123,4 +123,12 @@ describe("scheduledCount", () => {
   it("counts only trips due by a time, for a day still under way", () => {
     assert.equal(scheduledCount(trips, null, "2026-11-09", 12 * 3600), 2);
   });
+
+  it("counts each day's trips from the timetable it ran, across a change", () => {
+    const old = { route: "52", pattern: "52F", firstSequence: 1, departure: 8 * 3600, days: 1 | 2 | 4, from: "2026-11-01", until: "2026-12-19" };
+    const changed = [old, { ...old, departure: 8 * 3600 + 300, from: "2026-12-20", until: "2027-01-02" }];
+    assert.equal(scheduledCount(changed, null, "2026-12-19"), 1);
+    assert.equal(scheduledCount(changed, null, "2026-12-20"), 1);
+    assert.equal(scheduledCount(changed, null, "2027-01-03"), 0);
+  });
 });

@@ -19,6 +19,11 @@ export type ScheduledTrip = {
   departure: number;
   // 1 weekday, 2 Saturday, 4 Sunday.
   days: number;
+  // The first and last days its timetable runs, as YYYY-MM-DD. The TTC starts a new
+  // timetable every four to six weeks, with new trip IDs, and the schedule keeps the
+  // old ones, so each day counts only the trips of the timetable it ran.
+  from?: string;
+  until?: string;
 };
 
 export type Departure = {
@@ -139,6 +144,8 @@ export function scheduledCount(trips: Iterable<ScheduledTrip>, patterns: Set<str
   const mask = dayMask(date);
   let count = 0;
   for (const trip of trips) {
+    if (trip.from && date < trip.from) continue;
+    if (trip.until && date > trip.until) continue;
     if ((trip.days & mask) && trip.departure <= until && (!patterns || patterns.has(trip.pattern))) count++;
   }
   return count;
