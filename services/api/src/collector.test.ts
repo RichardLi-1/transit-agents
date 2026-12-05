@@ -33,7 +33,7 @@ function collectorWith(frames: Uint8Array[], alerts: string[] = []) {
   const db = openMeasurements(":memory:");
   let i = 0;
   const collector = new Collector(db, schedule, { fetchFeed: async () => frames[i++] as Uint8Array, watch: ["52"], alert: (m) => alerts.push(m) });
-  return { collector, measurements: new Measurements(db, () => ({ trips: schedule })) };
+  return { collector, measurements: new Measurements(db, () => ({ trips: schedule, source: { from: "2026-11-01", until: "2026-12-19" } })) };
 }
 
 describe("Collector", () => {
@@ -77,6 +77,10 @@ describe("Collector", () => {
     await collector.poll();
     assert.equal(alerts.length, 1);
     assert.match(alerts[0] as string, /2 of 3/);
+    assert.deepEqual(measurements.status(), {
+      timetable: { from: "2026-11-01", until: "2026-12-19", refreshedAt: null },
+      matching: { at: new Date((NOON + 1830) * 1000).toISOString(), readings: 9, known: 0.333 },
+    });
 
     // The new timetable arrives: the bus that was waiting at its first stop counts.
     collector.useSchedule(new Map([...schedule, ["new1", { route: "52", pattern: "52F", firstSequence: 1, departure: 12 * 3600 + 1800, days: 1 | 2 }]]));

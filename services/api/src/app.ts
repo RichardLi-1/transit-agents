@@ -107,7 +107,8 @@ export type AppOptions = {
   // so nothing can be sent anywhere nobody approved.
   webhookHosts?: string[];
   staticDir?: string;
-  live?: { vehicles: (routes: string[]) => unknown };
+  // Live vehicles, and how well their trips match the schedule, for /health.
+  live?: { vehicles: (routes: string[]) => unknown; status?: () => unknown };
   // A study's timeline, as the caller sees the study.
   timeline?: (studyId: string, view: Service) => unknown;
   // The address people reach the service at, when it differs from the one it
@@ -1421,8 +1422,17 @@ export function createApp(options: AppOptions) {
     });
   });
 
-  // Anyone may ask, so it gives the shared record's head.
-  app.get("/health", (c) => c.json({ ok: true, head: service.log.headFor(null) }));
+  // Anyone may ask, so it gives the shared record's head, and whether the collector's
+  // schedule still matches the live trips. A failure there never fails the check.
+  app.get("/health", (c) => {
+    let collector: unknown = null;
+    try {
+      collector = live?.status?.() ?? null;
+    } catch (error) {
+      console.error("Collector status failed:", (error as Error).message);
+    }
+    return c.json({ ok: true, head: service.log.headFor(null), collector });
+  });
 
   // AI assistants fetching a page themselves, which run no JavaScript, so track.js
   // never sees them: each one a JSON log line, and one a person asked for (a "user"

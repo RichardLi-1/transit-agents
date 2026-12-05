@@ -251,4 +251,21 @@ export class Measurements {
       return scheduledCount(from ? trips.filter((t) => t.departure >= from) : trips, wanted, date, until);
     });
   }
+
+  // Which timetable the schedule holds and when the collector last rebuilt it, and
+  // what share of the watched routes' live readings in the last half hour had a trip
+  // it knows. Most unknown means departures aren't being recorded.
+  status() {
+    const source = this.schedule().source;
+    const row = this.db
+      .prepare("SELECT MAX(at) AS at, SUM(vehicles) AS readings, SUM(unmatched) AS unmatched FROM matching WHERE at > (SELECT MAX(at) FROM matching) - 1800")
+      .get() as { at: number | null; readings: number | null; unmatched: number | null };
+    return {
+      timetable: source ? { from: source.from, until: source.until, refreshedAt: source.refreshedAt ?? null } : null,
+      matching:
+        row.at && row.readings
+          ? { at: new Date(row.at * 1000).toISOString(), readings: row.readings, known: Math.round((1 - (row.unmatched ?? 0) / row.readings) * 1000) / 1000 }
+          : null,
+    };
+  }
 }
