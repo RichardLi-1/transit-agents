@@ -145,7 +145,7 @@ class ServiceTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_passes_on_the_services_refusal_for_a_study_with_no_option_a(self):
         async with support.session() as session:
-            tools = {tool.name: tool.function for tool in skills.skill_tools(skills.load_skill("construction-scout"), session, self.study)}
+            tools = {tool.name: tool.function for tool in specialists.script_tools(skills.load_skill("construction-scout"), session, self.study)}
             with self.assertRaisesRegex(ValueError, "no_alignment: The construction scout works on the study's alignment option A"):
                 await tools["construction_scout"]()
             datasets = await tools["list_datasets"]()

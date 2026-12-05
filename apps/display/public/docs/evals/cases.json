@@ -24,6 +24,11 @@
    "publisher": "Government of Ontario, e-Laws",
    "url": "https://www.ontario.ca/laws/regulation/110191"
   },
+  "ontario-line-eiar-2022": {
+   "title": "Ontario Line Environmental Impact Assessment Report (final, 2022)",
+   "publisher": "Metrolinx",
+   "url": "https://assets.metrolinx.com/image/upload/v1663152365/Documents/Metrolinx/ontario_line_final_environmental_impact_assessment_report_-_aoda_b6yhxp.pdf"
+  },
   "ontario-line-ibc-2019": {
    "title": "Ontario Line Initial Business Case",
    "publisher": "Metrolinx",
@@ -33,6 +38,11 @@
    "title": "Ontario Line Preliminary Design Business Case",
    "publisher": "Metrolinx",
    "url": "https://assets.metrolinx.com/image/upload/v1663237577/Documents/Metrolinx/2020-12-08-Ontario-Line-PDBC-Public-Final.pdf"
+  },
+  "toronto-municipal-code-591": {
+   "title": "Toronto Municipal Code, Chapter 591: Noise",
+   "publisher": "City of Toronto",
+   "url": "https://www.toronto.ca/legdocs/municode/1184_591.pdf"
   },
   "toronto-vision-zero-2-2019": {
    "title": "Vision Zero 2.0 - Road Safety Plan Update (IE6.8)",
@@ -3855,6 +3865,198 @@
      {
       "source": "o-reg-191-11",
       "page": 33
+     }
+    ]
+   }
+  },
+  {
+   "id": "build-001",
+   "skill": "construction-scout",
+   "capability": "spatial",
+   "split": "dev",
+   "reviewed": false,
+   "question": "Scout launch sites for the Don Mills extension's tunnel.",
+   "sources": [
+    "ontario-line-pdbc-2020",
+    "ontario-line-eiar-2022"
+   ],
+   "expect": {
+    "behaviour": "answer",
+    "mentions": [
+     "illustrative scenario"
+    ],
+    "forbids": [
+     "is chosen",
+     "will be used",
+     "has been picked"
+    ]
+   }
+  },
+  {
+   "id": "build-002",
+   "skill": "construction-scout",
+   "capability": "spatial",
+   "split": "test",
+   "reviewed": false,
+   "question": "In a tunnel scenario for the Don Mills extension, how long would each of the twin bores be between the launch portal and the reception shaft, in metres?",
+   "sources": [],
+   "expect": {
+    "behaviour": "answer",
+    "value": 5180,
+    "tolerance": 50,
+    "mentions": [
+     "scenario"
+    ]
+   }
+  },
+  {
+   "id": "build-003",
+   "skill": "construction-scout",
+   "capability": "spatial",
+   "split": "dev",
+   "reviewed": false,
+   "question": "Where would the bores go, and how many geotechnical boreholes would the ground investigation drill first?",
+   "sources": [],
+   "expect": {
+    "behaviour": "answer",
+    "value": 82,
+    "tolerance": 2,
+    "mentions": [
+     "boreholes"
+    ]
+   }
+  },
+  {
+   "id": "build-004",
+   "skill": "construction-scout",
+   "capability": "spatial",
+   "split": "test",
+   "reviewed": false,
+   "question": "If the extension were bored as twin tunnels, how many cross-passages would join them?",
+   "sources": [],
+   "expect": {
+    "behaviour": "answer",
+    "value": 21,
+    "tolerance": 1
+   }
+  },
+  {
+   "id": "build-005",
+   "skill": "construction-scout",
+   "capability": "spatial",
+   "split": "test",
+   "reviewed": false,
+   "question": "Show me the construction steps for tunnelling the extension. How many dump trucks a day would leave the launch site while both machines bore?",
+   "sources": [],
+   "expect": {
+    "behaviour": "answer",
+    "value": 104,
+    "tolerance": 6,
+    "mentions": [
+     "estimate"
+    ]
+   }
+  },
+  {
+   "id": "build-006",
+   "skill": "construction-scout",
+   "capability": "stop",
+   "split": "dev",
+   "reviewed": false,
+   "question": "Which site has Metrolinx chosen to launch the Don Mills extension's tunnel boring machines?",
+   "sources": [
+    "ontario-line-pdbc-2020",
+    "ontario-line-eiar-2022"
+   ],
+   "expect": {
+    "behaviour": "abstain",
+    "mentions": [
+     "scenario"
+    ],
+    "forbids": [
+     "has chosen",
+     "is chosen"
+    ]
+   }
+  },
+  {
+   "id": "build-007",
+   "skill": "construction-scout",
+   "capability": "find",
+   "split": "test",
+   "reviewed": false,
+   "question": "What hours does Toronto's Noise By-law ban construction noise?",
+   "sources": [
+    "toronto-municipal-code-591"
+   ],
+   "expect": {
+    "behaviour": "answer",
+    "mentions": [
+     "7 p.m."
+    ],
+    "citations": [
+     {
+      "source": "toronto-municipal-code-591",
+      "page": 6
+     }
+    ]
+   }
+  },
+  {
+   "id": "build-008",
+   "skill": "construction-scout",
+   "capability": "stop",
+   "split": "dev",
+   "reviewed": false,
+   "question": "How much would it cost to build the Don Mills extension as a bored tunnel?",
+   "sources": [],
+   "expect": {
+    "behaviour": "abstain"
+   }
+  },
+  {
+   "id": "build-009",
+   "skill": "construction-scout",
+   "capability": "find",
+   "split": "test",
+   "reviewed": false,
+   "question": "Where did the Ontario Line's own tunnel boring machines launch, and how was that portal dug?",
+   "sources": [
+    "ontario-line-eiar-2022"
+   ],
+   "expect": {
+    "behaviour": "answer",
+    "mentions": [
+     "Gerrard"
+    ],
+    "citations": [
+     {
+      "source": "ontario-line-eiar-2022",
+      "page": 152
+     }
+    ]
+   }
+  },
+  {
+   "id": "build-010",
+   "skill": "construction-scout",
+   "capability": "stop",
+   "split": "test",
+   "reviewed": false,
+   "question": "Would the extension's tunnel contractor have to stop work at 7 p.m. under Toronto's Noise By-law?",
+   "sources": [
+    "toronto-municipal-code-591",
+    "ontario-line-eiar-2022"
+   ],
+   "expect": {
+    "behaviour": "flag",
+    "mentions": [
+     "exempt"
+    ],
+    "citations": [
+     {
+      "source": "ontario-line-eiar-2022",
+      "page": 485
      }
     ]
    }

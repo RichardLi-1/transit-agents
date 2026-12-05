@@ -66,6 +66,7 @@ SCRIPT_TOOLS: dict[str, frozenset[str]] = {
     "economic-development": LAYERS | {"jobs_within", "zoning_within"},
     "stop-accessibility": LAYERS - {"route_shape", "study_line"} | {"points_within", "stop_accessibility", "stop_shelters"},
     "engagement-needs": frozenset({"add_engagement_need"}),
+    "construction-scout": LAYERS | {"construction_scout"},
 }
 
 
