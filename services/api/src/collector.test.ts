@@ -33,7 +33,7 @@ function collectorWith(frames: Uint8Array[]) {
   const db = openMeasurements(":memory:");
   let i = 0;
   const collector = new Collector(db, schedule, { fetchFeed: async () => frames[i++] as Uint8Array });
-  return { collector, measurements: new Measurements(db, schedule) };
+  return { collector, measurements: new Measurements(db, () => ({ trips: schedule })) };
 }
 
 describe("Collector", () => {

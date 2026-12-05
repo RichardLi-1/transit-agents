@@ -7,10 +7,11 @@ import { createApp, modelChoices, plannerName, type Actor } from "./app.ts";
 import { ImageryTiles } from "./imagery.ts";
 import { auth0Settings } from "./auth0.ts";
 import { VisitorBudget } from "./budget.ts";
-import { loadSchedule, Measurements, openMeasurements } from "./collector.ts";
+import { Measurements, openMeasurements } from "./collector.ts";
 import { watchInbox } from "./inbox.ts";
 import { VisitorLimits } from "./limits.ts";
 import { Service } from "./service.ts";
+import { latestSchedule } from "./schedule.ts";
 import { parseExecutive, Slack, slackUrl } from "./slack.ts";
 import { discordUrl, Visits } from "./visits.ts";
 import { buildTimeline } from "./timeline.ts";
@@ -98,11 +99,9 @@ if (visits) console.log("Visits are on: page views, quick bounces and AI assista
 else if (process.env.DISCORD_WEBHOOK_URL) console.warn("Visits are off: DISCORD_WEBHOOK_URL must be a Discord webhook, https://discord.com/api/webhooks/...");
 const stopInbox = watchInbox(service, join(dataDir, "inbox"));
 // Measurements live apart from the log, so a demo can reset one without losing
-// the other. The collector, a separate process, writes them.
-const measurements = new Measurements(
-  openMeasurements(join(dataDir, "measurements.db")),
-  loadSchedule(join(import.meta.dirname, "../assets/departures.json.gz")),
-);
+// the other. The collector, a separate process, writes them, and the schedule they
+// are counted against, which it rebuilds when the TTC changes its timetable.
+const measurements = new Measurements(openMeasurements(join(dataDir, "measurements.db")), latestSchedule(dataDir));
 
 const app = createApp({
   service,

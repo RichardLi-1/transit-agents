@@ -7,12 +7,12 @@
 //
 // Measurements are kept apart from the log: they are observations of the world,
 // not decisions.
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { gunzipSync } from "node:zlib";
 import GtfsRealtime from "gtfs-realtime-bindings";
 import { DepartureTracker, localClock, scheduledCount, summarize, type ScheduledTrip } from "./reliability.ts";
+import type { Schedule } from "./schedule.ts";
 
 const { transit_realtime: realtime } = GtfsRealtime;
 
@@ -66,14 +66,9 @@ export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
   }
 }
 
-export function loadSchedule(path: string): Map<string, ScheduledTrip> {
-  const records = JSON.parse(gunzipSync(readFileSync(path)).toString()) as [string, string, string, number, number, number][];
-  return new Map(records.map(([id, route, pattern, firstSequence, departure, days]) => [id, { route, pattern, firstSequence, departure, days }]));
-}
-
 export class Collector {
   private readonly db: DatabaseSync;
-  private readonly schedule: Map<string, ScheduledTrip>;
+  private schedule: Map<string, ScheduledTrip>;
   private readonly tracker: DepartureTracker;
   private readonly fetchFeed: () => Promise<Uint8Array>;
   private readonly archive: { dir: string; routes: Set<string> } | undefined;
@@ -86,7 +81,7 @@ export class Collector {
   ) {
     this.db = db;
     this.schedule = schedule;
-    this.tracker = new DepartureTracker((trip) => schedule.get(trip));
+    this.tracker = new DepartureTracker((trip) => this.schedule.get(trip));
     this.archive = options.archive && { dir: options.archive.dir, routes: new Set(options.archive.routes) };
     if (this.archive) mkdirSync(this.archive.dir, { recursive: true });
     this.fetchFeed =
@@ -96,6 +91,12 @@ export class Collector {
         if (!response.ok) throw new Error(`Feed returned ${response.status}`);
         return new Uint8Array(await response.arrayBuffer());
       });
+  }
+
+  // Swaps in a new schedule. The tracker keeps the readings it has, so a bus waiting
+  // at its first stop still counts when it leaves.
+  useSchedule(schedule: Map<string, ScheduledTrip>) {
+    this.schedule = schedule;
   }
 
   async poll() {
@@ -151,9 +152,11 @@ export class Collector {
 // The API's read-only view of what the collector recorded.
 export class Measurements {
   private readonly db: DatabaseSync;
-  private readonly schedule: Map<string, ScheduledTrip>;
+  private readonly schedule: () => Schedule;
 
-  constructor(db: DatabaseSync, schedule: Map<string, ScheduledTrip>) {
+  // The schedule is read through a function, as the collector replaces it when the
+  // TTC changes its timetable.
+  constructor(db: DatabaseSync, schedule: () => Schedule) {
     this.db = db;
     this.schedule = schedule;
   }
@@ -175,11 +178,12 @@ export class Measurements {
     const today = localClock(Math.floor(now.getTime() / 1000));
     const firstPoll = (this.db.prepare("SELECT MIN(at) AS at FROM polls").get() as { at: number | null }).at;
     const started = firstPoll ? localClock(firstPoll) : today;
+    const trips = [...this.schedule().trips.values()];
     return summarize(rows, (date) => {
       // Count only the part of each day the collector was running.
       const from = date === started.date ? started.seconds : 0;
       const until = date === today.date ? today.seconds : Infinity;
-      return scheduledCount([...this.schedule.values()].filter((t) => t.departure >= from), wanted, date, until);
+      return scheduledCount(from ? trips.filter((t) => t.departure >= from) : trips, wanted, date, until);
     });
   }
 }
