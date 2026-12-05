@@ -16,7 +16,9 @@ import { ScheduledVehicles, type StudyLine } from "../map/vehicles.ts";
 import { LINE_KEYS, OVERVIEW, studyColor, VIEWS } from "../map/views.ts";
 import type { Simulator } from "../simulator.ts";
 import { clockAt, dateToMs, DAY_MS } from "../time.ts";
+import { cameraOf, isScenarioLayer, shifted, type Focus, type Site } from "../construction.ts";
 import { Basemap } from "./Basemap.tsx";
+import { Construction } from "./Construction.tsx";
 import { LineIcon } from "./icons.tsx";
 import { Layers } from "./Layers.tsx";
 import { MapNotes } from "./MapNotes.tsx";
@@ -50,6 +52,7 @@ type Renderer = MapRenderer | FlatMap;
 const isFlat = (map: Renderer | null): map is FlatMap => map instanceof FlatMap;
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const phone = () => window.matchMedia("(max-width: 860px)").matches;
 
 // How long after the camera's last move the map counts as still.
 const SETTLE_MS = 200;
@@ -176,8 +179,9 @@ export function MapView({ study, simulator, canCreate, reads, layerVersion, fres
   };
 
   // The layers' data, and which of them show, on whichever renderer is active.
-  const layerShapes = useMemo(() => layers.loaded.flatMap((loaded) => (loaded.shapes ? [loaded.shapes] : [])), [layers.loaded]);
-  const shownIds = layers.shown.map(({ layer }) => layer.id).join(",");
+  const layerShapes = useMemo(() => layers.loaded.flatMap((loaded) => loaded.shapes ?? []), [layers.loaded]);
+  // Each shown layer's shapes, one set for each of its colours.
+  const shownIds = layers.shown.flatMap(({ shapes }) => (shapes ?? []).map((s) => s.id)).join(",");
   const putLayers = (map: Renderer) => {
     map.setLayers(layerShapes);
     map.showLayers(shownIds ? shownIds.split(",") : []);
@@ -366,6 +370,28 @@ export function MapView({ study, simulator, canCreate, reads, layerVersion, fres
     return () => window.clearTimeout(timer);
   }, [focus?.n, layers.loaded, ready]);
 
+  // The construction scout's layers, which its steps switch on and off, and fly to.
+  const scenarioLayers = layers.loaded.filter(({ layer }) => isScenarioLayer(layer)).map(({ layer }) => layer.id);
+  const scenarioFresh = scenarioLayers.some((id) => freshLayers.split(",").includes(id));
+  // The panel covers the map's right, so its places show in the middle of what's left.
+  const clear = (camera: Camera) => {
+    const canvas = (flat ? flatCanvas : glCanvas).current?.getBoundingClientRect();
+    const panel = document.querySelector(".cx")?.getBoundingClientRect();
+    const workspace = document.querySelector(".workspace")?.getBoundingClientRect();
+    if (!canvas || !panel || !workspace || phone()) return camera;
+    const px = canvas.left + canvas.width / 2 - (workspace.left + panel.left) / 2;
+    return shifted(camera, px, canvas.height);
+  };
+  const focusStep = (focus: Focus) => {
+    layers.focus(focus.layers, scenarioLayers);
+    go(clear(cameraOf(focus)));
+  };
+  const showSite = (site: Site) => {
+    const sites = scenarioLayers.find((id) => id.endsWith("-sites"));
+    if (sites) layers.reveal(sites);
+    go(clear(cameraOf({ center: site.location, distanceM: 1400, bearing: (bearing() * 180) / Math.PI, pitch: 0.7 })));
+  };
+
   const places = useMemo<Place[]>(() => {
     const needs = (study?.needs ?? []).map((need) => ({ label: need.place, layer: "Engagement", at: toPoint(need.lat, need.lon) }));
     return [...placesOf(layers.listed), ...needs];
@@ -475,6 +501,10 @@ export function MapView({ study, simulator, canCreate, reads, layerVersion, fres
           onRestore={layers.restore}
         />
       </div>
+
+      {study && scenarioLayers.length > 0 && (
+        <Construction studyId={study.id} version={layerVersion} fresh={scenarioFresh} still={ambient || reduced()} onFocus={focusStep} onSite={showSite} />
+      )}
 
       <MapButtons controls={controls} onReset={resetView} />
 

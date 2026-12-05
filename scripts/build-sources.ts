@@ -35,9 +35,12 @@ const text = (args: string[]) => execFileSync("pdftotext", args, { encoding: "ut
 for (const source of SOURCES) {
   const pdf = PDFS[source.id];
   if (!pdf) continue;
-  const pages = text(["-layout", pdf, "-"])
+  // A report laid out in table columns reads in order without -layout.
+  const pages = text([...(source.layout === false ? [] : ["-layout"]), pdf, "-"])
     .split("\f")
-    .map((body, i) => ({ page: i + 1, text: body.trimEnd() }))
+    // Runs of spaces from the layout kept to two, as columns: quotes are matched with
+    // spaces collapsed, and a long report's text stays small.
+    .map((body, i) => ({ page: i + 1, text: body.replace(/ {3,}/g, "  ").replace(/[ \t]+$/gm, "").trimEnd() }))
     .filter((p) => p.text);
   writeFileSync(join(FIXTURES, `${source.id}.pages.json`), JSON.stringify(pages));
   console.log(source.id, pages.length, "pages");

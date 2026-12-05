@@ -171,6 +171,10 @@ Full schema at `GET /openapi.json`.
 - Stream everything live: `GET /v1/events`. A model call made in a sandbox you
   can't read comes as an empty `usage` event, so the spend screen updates at once
 - Be told about decisions: `POST /v1/subscriptions`
+- Scout how the Don Mills extension could be built as a tunnel, as an illustrative
+  scenario saved as seven map layers (agents and planners): `POST /v1/studies/{id}/gis/construction-scout`.
+  The display's steps panel reads the same scenario: `GET /v1/studies/{id}/construction`.
+  Ported from municipal-agents' construction scout.
 - Connect an agent over MCP: `/v1/mcp`
 - Get a guest pass: `POST /v1/guests`
 - What is left of visitors' budget today: `GET /v1/budget`

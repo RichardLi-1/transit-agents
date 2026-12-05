@@ -11,6 +11,8 @@ const IBC = "ontario-line-ibc-2019";
 const PDBC = "ontario-line-pdbc-2020";
 const MANUAL = "metrolinx-bcm-vol2";
 const RIDERSHIP = "ttc-subway-ridership-2024-25";
+const EIAR = "ontario-line-eiar-2022";
+const NOISE_BYLAW = "toronto-municipal-code-591";
 
 export const ONTARIO_SOURCES: Source[] = [
   {
@@ -37,6 +39,18 @@ export const ONTARIO_SOURCES: Source[] = [
     url: "https://assets.metrolinx.com/image/upload/v1663237565/Documents/Metrolinx/Metrolinx-Business-Case-Guidance-Volume-2.pdf",
     pagesFile: `${MANUAL}.pages.json`,
   },
+  // The Ontario Line's own Environmental Impact Assessment Report: its portals, TBM
+  // launch and extraction sites, staging areas and construction mitigations, which the
+  // construction scout cites as precedent.
+  {
+    id: EIAR,
+    title: "Ontario Line Environmental Impact Assessment Report (final, 2022)",
+    folder: "Ontario Line",
+    source: "Metrolinx",
+    url: "https://assets.metrolinx.com/image/upload/v1663152365/Documents/Metrolinx/ontario_line_final_environmental_impact_assessment_report_-_aoda_b6yhxp.pdf",
+    pagesFile: `${EIAR}.pages.json`,
+    layout: false,
+  },
   {
     id: RIDERSHIP,
     title: "Subway Ridership, 2024-2025",
@@ -44,6 +58,16 @@ export const ONTARIO_SOURCES: Source[] = [
     source: "TTC",
     url: "https://cdn.ttc.ca/-/media/Project/TTC/DevProto/Documents/Home/Transparency-and-accountability/Subway-Ridership-20242025.pdf",
     pagesFile: `${RIDERSHIP}.pages.json`,
+  },
+  // The City's Noise By-law, as the Municipal Code publishes it: construction hours,
+  // and the government work it exempts.
+  {
+    id: NOISE_BYLAW,
+    title: "Toronto Municipal Code, Chapter 591: Noise",
+    folder: "City of Toronto",
+    source: "City of Toronto",
+    url: "https://www.toronto.ca/legdocs/municode/1184_591.pdf",
+    pagesFile: `${NOISE_BYLAW}.pages.json`,
   },
   // The AODA's Integrated Accessibility Standards, as e-Laws consolidates them, printed
   // from e-Laws' Word copy without the table of contents (scripts/build-sources.ts).

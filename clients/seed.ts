@@ -13,7 +13,7 @@ const planner = new ApiClient("planner");
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const gap = Number(process.env.SEED_GAP_MS ?? 500);
 
-for (const { pagesFile, ...source } of SOURCES) {
+for (const { pagesFile, layout: _layout, ...source } of SOURCES) {
   const pages = pagesFile ? JSON.parse(readFileSync(join(import.meta.dirname, "fixtures", pagesFile), "utf8")) : undefined;
   await integration.post("/v1/context", { ...source, ...(pages ? { pages } : {}) });
   console.log("context", source.id);

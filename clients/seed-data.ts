@@ -7,7 +7,9 @@ import { SAFETY_SOURCES } from "./seed-safety.ts";
 const PLAN = "ttc-anp-2026";
 const STANDARDS = "ttc-standards-2024";
 
-export type Source = NewContext & { id: string; pagesFile?: string };
+// layout: false keeps a page's text in reading order, for a report set out in table
+// columns, which pdftotext's -layout interleaves line by line.
+export type Source = NewContext & { id: string; pagesFile?: string; layout?: false };
 
 // The lead study's sources come first, so its folders do too.
 export const SOURCES: Source[] = [

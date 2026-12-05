@@ -95,7 +95,7 @@ Found by a red-team review on 2026-11-15. The "not yet" rows are the next work.
 - **Built:** the lead and specialists, 20 skills, the log and citation check,
   roles, the watched folder, Slack, computer use on two sample apps (a tool in the
   trip-scheduler skill, logged and gated by planners' decisions), budgets, planner
-  approval of skill versions, and 205 eval cases.
+  approval of skill versions, and 215 eval cases.
 - **Being built:** the evolver, the evaluator and its gate, and the lead starting on new
   context without being asked. Both are on the branch
   `worktree-agent-aa381b7846cc4fab0`, with unit tests (30 pass) but no

@@ -69,3 +69,25 @@ Made by `scripts/build-gis-skills-data.ts`, and listed in `datasets-skills.json`
   City of Toronto. Open Government Licence – Toronto.
 - `ttc-access.json.gz`: each stop's `wheelchair_boarding` from the same TTC GTFS as
   `ttc.json.gz`, under the same licence. Figures from it cite `ttc-gtfs`.
+
+## For the construction scout
+
+Made by `scripts/build-construction-data.ts`, listed in `datasets-construction.json`,
+for the construction-scout skill's scenario along the Don Mills extension's
+alignment option A. The scout is ported from municipal-agents' construction lens.
+
+- `construction-osm.json.gz`: [OpenStreetMap](https://www.openstreetmap.org/copyright)
+  features within about 1 km of the line, from the Overpass API: land a work site could
+  use, places it can't, homes, schools, roads, water, rail and power lines.
+  © OpenStreetMap contributors, under the
+  [Open Database Licence (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/):
+  this extract is a derived database under the same licence. Adapted: clipped to the
+  corridor, simplified to about 1 m, each candidate's building footprint summed.
+- `construction-trca.json.gz`: [TRCA Regulated Area](https://www.arcgis.com/home/item.html?id=77304275d0214ca99d146248f4b2baa5),
+  Toronto and Region Conservation Authority, under the TRCA Open Data Licence v1.0.
+  Clipped to the corridor and simplified to about 1.5 m. TRCA calls its boundary lines a
+  conceptual representation, not a precise delineation.
+- `construction-ground.json.gz`: ground levels every 25 m along option A from Natural
+  Resources Canada's [Canadian Digital Elevation Model](https://open.canada.ca/data/en/dataset/7f245e4d-76c2-4caa-951a-45d1d2051333)
+  altitude service. Contains information licensed under the
+  [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).

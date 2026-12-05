@@ -107,6 +107,21 @@ export function shapesOf(collection: FeatureCollection | null | undefined): Shap
   return shapes;
 }
 
+// A layer's shapes for the map, one set for each colour its features ask for: a
+// feature with its own "color", such as a scouted site coloured by its score, is drawn
+// in that colour, and the rest in the layer's. Each set's id is the layer's, with the
+// colour after a ~ for those that have their own.
+export function coloured(id: string, color: string, collection: FeatureCollection): LayerShapes[] {
+  const groups = new Map<string, Feature[]>();
+  for (const feature of collection.features ?? []) {
+    const own = /^#([0-9a-f]{6})$/i.exec(String(feature?.properties?.color ?? ""))?.[1]?.toLowerCase();
+    const key = own && own !== color ? own : "";
+    groups.set(key, [...(groups.get(key) ?? []), feature]);
+  }
+  if (!groups.size) groups.set("", []);
+  return [...groups].map(([own, features]) => ({ id: own ? `${id}~${own}` : id, color: own || color, ...shapesOf({ type: "FeatureCollection", features }) }));
+}
+
 // The camera that frames a layer's box, looking at it a little tilted, from the
 // way the map faces now.
 export function cameraFor(bbox: Layer["bbox"], bearing = 0): Camera {
