@@ -3,6 +3,7 @@
 //
 //   departures    measured departures, for on-time results
 //   vehicles_now  the latest positions, for the display
+//   matching      how many of the trial's live trips the schedule knows, each poll
 //   archive       raw positions for watched routes, one file a day, for research
 //
 // Measurements are kept apart from the log: they are observations of the world,
@@ -42,6 +43,8 @@ const SCHEMA = `
     at INTEGER NOT NULL
   );
   CREATE TABLE IF NOT EXISTS polls (at INTEGER NOT NULL);
+  CREATE TABLE IF NOT EXISTS matching (at INTEGER NOT NULL, vehicles INTEGER NOT NULL, unmatched INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS matching_at ON matching (at);
 `;
 
 export function openMeasurements(path: string): DatabaseSync {
@@ -66,23 +69,63 @@ export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
   }
 }
 
+// Half an hour, so a few buses on odd trips, or a hiccup in the feed, don't raise it.
+const UNMATCHED_SECONDS = 30 * 60;
+
+// Watches how many live trips the schedule knows. When most are unknown for half an
+// hour, the TTC has almost surely started a timetable the collector hasn't got, and
+// departures aren't being recorded.
+export class MatchWatch {
+  // When most trips stopped matching, if they have.
+  since: number | undefined;
+  private raised = false;
+
+  // "raise" once, when most have been unknown for half an hour, and "clear" when
+  // most match again. A poll with no vehicles on the routes says nothing.
+  observe(at: number, vehicles: number, unmatched: number): "raise" | "clear" | undefined {
+    if (!vehicles) return undefined;
+    if (unmatched * 2 <= vehicles) {
+      const raised = this.raised;
+      this.since = undefined;
+      this.raised = false;
+      return raised ? "clear" : undefined;
+    }
+    this.since ??= at;
+    if (this.raised || at - this.since < UNMATCHED_SECONDS) return undefined;
+    this.raised = true;
+    return "raise";
+  }
+}
+
 export class Collector {
   private readonly db: DatabaseSync;
   private schedule: Map<string, ScheduledTrip>;
   private readonly tracker: DepartureTracker;
   private readonly fetchFeed: () => Promise<Uint8Array>;
   private readonly archive: { dir: string; routes: Set<string> } | undefined;
+  private readonly watch: Set<string>;
+  private readonly matching = new MatchWatch();
+  private readonly alert: (message: string) => void;
   private timer: NodeJS.Timeout | undefined;
 
   constructor(
     db: DatabaseSync,
     schedule: Map<string, ScheduledTrip>,
-    options: { fetchFeed?: () => Promise<Uint8Array>; archive?: { dir: string; routes: string[] } } = {},
+    options: {
+      fetchFeed?: () => Promise<Uint8Array>;
+      archive?: { dir: string; routes: string[] };
+      // Routes whose live trips should all be in the schedule, such as a trial's.
+      watch?: string[];
+      // Where to send a warning when most of their trips aren't, besides the log.
+      alert?: (message: string) => void;
+    } = {},
   ) {
     this.db = db;
     this.schedule = schedule;
     this.tracker = new DepartureTracker((trip) => this.schedule.get(trip));
     this.archive = options.archive && { dir: options.archive.dir, routes: new Set(options.archive.routes) };
+    this.watch = new Set(options.watch);
+    this.alert = options.alert ?? (() => {});
     if (this.archive) mkdirSync(this.archive.dir, { recursive: true });
     this.fetchFeed =
       options.fetchFeed ??
@@ -99,6 +142,11 @@ export class Collector {
     this.schedule = schedule;
   }
 
+  // Whether most of the watched routes' live trips are unknown right now.
+  get unmatched(): boolean {
+    return this.matching.since !== undefined;
+  }
+
   async poll() {
     const feed = realtime.FeedMessage.decode(await this.fetchFeed());
     const feedAt = Number(feed.header.timestamp ?? 0);
@@ -107,6 +155,8 @@ export class Collector {
     );
     const insertVehicle = this.db.prepare("INSERT INTO vehicles_now (id, route, pattern, lat, lon, at) VALUES (?, ?, ?, ?, ?, ?)");
     const archived: string[] = [];
+    let watched = 0;
+    let unmatched = 0;
 
     inTransaction(this.db, () => {
       this.db.exec("DELETE FROM vehicles_now");
@@ -121,6 +171,10 @@ export class Collector {
         const sequence = v.currentStopSequence ?? 0;
         const d = this.tracker.observe({ vehicle: id, trip, route, sequence, at });
         if (d) insertDeparture.run(d.trip, d.date, d.route, d.pattern, d.scheduled, d.actual, d.deviation);
+        if (this.watch.has(route)) {
+          watched++;
+          if (!this.schedule.has(trip)) unmatched++;
+        }
         const pattern = this.schedule.get(trip)?.pattern ?? route;
         insertVehicle.run(id, route, pattern, position.latitude, position.longitude, at);
         if (this.archive?.routes.has(route)) {
@@ -130,7 +184,18 @@ export class Collector {
         }
       }
       this.db.prepare("INSERT INTO polls (at) VALUES (?)").run(feedAt);
+      if (this.watch.size) this.db.prepare("INSERT INTO matching (at, vehicles, unmatched) VALUES (?, ?, ?)").run(feedAt, watched, unmatched);
     });
+    const change = this.matching.observe(feedAt, watched, unmatched);
+    if (change === "raise") {
+      const message =
+        `Trial departures aren't being recorded: for half an hour, most live buses on routes ${[...this.watch].join(" and ")} ` +
+        `(${unmatched} of ${watched} just now) have run trips the schedule doesn't know. The TTC has probably started a new timetable. ` +
+        "The collector now checks for it every hour; by hand, rebuild the schedule with scripts/build-departures.ts and deploy.";
+      console.error(`TRIAL ALERT: ${message}`);
+      this.alert(message);
+    }
+    if (change === "clear") console.log("Live trips match the schedule again.");
     if (this.archive && archived.length) {
       appendFileSync(join(this.archive.dir, `${localClock(feedAt).date}.jsonl`), `${archived.join("\n")}\n`);
     }

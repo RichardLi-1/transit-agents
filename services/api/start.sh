@@ -5,9 +5,11 @@
 # only the secrets it needs.
 cd "$(dirname "$0")/../.." || exit 1
 
+# The collector keeps DISCORD_WEBHOOK_URL, to warn when live trips stop matching its
+# schedule and the trial's departures aren't being recorded.
 (
   while true; do
-    env -u GEMINI_API_KEY -u GUEST_SECRET -u TRANSIT_TOKENS -u TRANSIT_TOKEN_AGENT -u TRANSIT_TOKEN_MEDIA -u DISCORD_WEBHOOK_URL \
+    env -u GEMINI_API_KEY -u GUEST_SECRET -u TRANSIT_TOKENS -u TRANSIT_TOKEN_AGENT -u TRANSIT_TOKEN_MEDIA \
       -u SLACK_BOT_TOKEN -u SLACK_APP_TOKEN -u TRANSIT_TOKEN_SLACK \
       node --disable-warning=ExperimentalWarning services/api/src/collect.ts
     echo "Collector stopped. Restarting in 10 seconds." >&2
