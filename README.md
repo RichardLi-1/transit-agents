@@ -3,6 +3,9 @@
 A service where AI agents do the first pass of transit planning studies. Every
 number traces to the page it came from, and planners make every decision.
 
+**Reading the CASPT & TransitData 2027 paper?** The version it describes is the
+[caspt-2027 release](https://github.com/RichardLi-1/transit-agents/releases/tag/caspt-2027).
+
 ![A planner asks about the Ontario Line extension, opens a cited page, and is asked to decide](docs/media/demo.gif)
 
 [Watch it as a video](docs/media/demo.mp4). Recorded from the running display.
